@@ -1,0 +1,6 @@
+/build/
+/data/
+/*.state
+/*.state.lock
+
+*.swp

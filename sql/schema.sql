@@ -1,0 +1,131 @@
+CREATE TABLE devices (
+    device_id text PRIMARY KEY CHECK (device_id ~ '^[A-Za-z0-9_-]{1,64}$'),
+    device_type text NOT NULL CHECK (device_type IN ('LAMP', 'FAN', 'AIR_CONDITIONER')),
+    product_name text NOT NULL CHECK (octet_length(product_name) BETWEEN 1 AND 384),
+    bind_ip inet NOT NULL CHECK (family(bind_ip) = 4 AND masklen(bind_ip) = 32),
+    tcp_port integer NOT NULL DEFAULT 45001 CHECK (tcp_port BETWEEN 1 AND 65535),
+    watts_1 integer NOT NULL CHECK (watts_1 > 0),
+    watts_2 integer CHECK (watts_2 > 0),
+    watts_3 integer CHECK (watts_3 > 0),
+    CHECK (
+        (device_type = 'LAMP' AND watts_2 IS NULL AND watts_3 IS NULL) OR
+        (device_type <> 'LAMP' AND watts_2 IS NOT NULL AND watts_3 IS NOT NULL)
+    )
+);
+
+CREATE TABLE device_state (
+    device_id text PRIMARY KEY REFERENCES devices (device_id),
+    power_on boolean NOT NULL DEFAULT false,
+    speed smallint CHECK (speed BETWEEN 1 AND 3),
+    ac_mode text CHECK (ac_mode IN ('COOL', 'HEAT', 'DRY')),
+    temperature_c smallint CHECK (temperature_c BETWEEN 18 AND 30),
+    accounted_at_ms bigint NOT NULL CHECK (accounted_at_ms >= 0),
+    CHECK ((ac_mode IS NULL) = (temperature_c IS NULL)),
+    CHECK (speed IS NULL OR ac_mode IS NULL)
+);
+
+CREATE TABLE credentials (
+    device_id text PRIMARY KEY REFERENCES devices (device_id),
+    algorithm text NOT NULL CHECK (algorithm = 'PBKDF2_HMAC_SHA256'),
+    iterations integer NOT NULL CHECK (iterations > 0),
+    salt bytea NOT NULL CHECK (octet_length(salt) = 16),
+    password_hash bytea NOT NULL CHECK (octet_length(password_hash) = 32)
+);
+
+CREATE TABLE tokens (
+    device_id text NOT NULL REFERENCES devices (device_id),
+    app_id uuid NOT NULL,
+    token_hash bytea NOT NULL CHECK (octet_length(token_hash) = 32),
+    expires_at_ms bigint NOT NULL CHECK (expires_at_ms >= 0),
+    PRIMARY KEY (device_id, app_id)
+);
+
+CREATE TABLE daily_stats (
+    device_id text NOT NULL REFERENCES devices (device_id),
+    local_day date NOT NULL,
+    on_time_ms bigint NOT NULL CHECK (on_time_ms >= 0),
+    energy_w_ms bigint NOT NULL CHECK (energy_w_ms >= 0),
+    PRIMARY KEY (device_id, local_day)
+);
+
+CREATE TABLE timers (
+    device_id text NOT NULL REFERENCES devices (device_id),
+    timer_id uuid NOT NULL,
+    creator_app_id uuid NOT NULL,
+    action_on boolean NOT NULL,
+    delay_s bigint NOT NULL CHECK (delay_s BETWEEN 1 AND 4294967295),
+    execute_at_ms bigint NOT NULL CHECK (execute_at_ms >= 0),
+    status text NOT NULL CHECK (status IN ('PENDING', 'RUNNING')),
+    PRIMARY KEY (device_id, timer_id)
+);
+
+CREATE INDEX timers_pending_due
+    ON timers (device_id, execute_at_ms) WHERE status = 'PENDING';
+
+CREATE TABLE logs (
+    device_id text NOT NULL REFERENCES devices (device_id),
+    log_id bigint NOT NULL CHECK (log_id > 0),
+    time_ms bigint NOT NULL CHECK (time_ms >= 0),
+    event text NOT NULL CHECK (event IN (
+        'STATE_CHANGED', 'PASSWORD_CHANGED', 'TIMER_ADDED',
+        'TIMER_CANCELLED', 'TIMER_EXECUTED', 'TIMER_MISSED'
+    )),
+    actor_app_id uuid,
+    timer_id uuid,
+    detail text NOT NULL DEFAULT '',
+    CHECK ((actor_app_id IS NULL) = (event IN ('TIMER_EXECUTED', 'TIMER_MISSED'))),
+    CHECK ((timer_id IS NOT NULL) = (event IN (
+        'TIMER_ADDED', 'TIMER_CANCELLED', 'TIMER_EXECUTED', 'TIMER_MISSED'
+    ))),
+    PRIMARY KEY (device_id, log_id)
+);
+
+CREATE UNIQUE INDEX logs_executed_timer
+    ON logs (device_id, timer_id) WHERE event = 'TIMER_EXECUTED';
+
+-- Hạch toán khoảng thời gian chạy theo trạng thái cũ, chia theo ngày UTC+07.
+CREATE OR REPLACE FUNCTION account_device_state() RETURNS trigger AS $$
+DECLARE
+    cursor_ms bigint := OLD.accounted_at_ms;
+    end_ms bigint := NEW.accounted_at_ms;
+    next_day_ms bigint;
+    until_ms bigint;
+    elapsed_ms bigint;
+    local_day_value date;
+    watts integer;
+    cfg devices%ROWTYPE;
+BEGIN
+    IF current_setting('homesim.skip_accounting', true) = 'on' THEN
+        RETURN NEW;
+    END IF;
+    IF end_ms < cursor_ms THEN
+        RAISE EXCEPTION 'accounting time must not go backwards';
+    END IF;
+    IF NOT OLD.power_on OR end_ms = cursor_ms THEN
+        RETURN NEW;
+    END IF;
+    SELECT * INTO STRICT cfg FROM devices WHERE device_id = OLD.device_id;
+    watts := CASE cfg.device_type
+        WHEN 'LAMP' THEN cfg.watts_1
+        WHEN 'FAN' THEN CASE OLD.speed WHEN 1 THEN cfg.watts_1 WHEN 2 THEN cfg.watts_2 ELSE cfg.watts_3 END
+        ELSE CASE OLD.ac_mode WHEN 'COOL' THEN cfg.watts_1 WHEN 'HEAT' THEN cfg.watts_2 ELSE cfg.watts_3 END
+    END;
+    WHILE cursor_ms < end_ms LOOP
+        local_day_value := (to_timestamp(cursor_ms / 1000.0) AT TIME ZONE 'UTC' + interval '7 hours')::date;
+        next_day_ms := (((cursor_ms + 25200000) / 86400000) + 1) * 86400000 - 25200000;
+        until_ms := least(end_ms, next_day_ms);
+        elapsed_ms := until_ms - cursor_ms;
+        INSERT INTO daily_stats (device_id, local_day, on_time_ms, energy_w_ms)
+        VALUES (OLD.device_id, local_day_value, elapsed_ms, elapsed_ms * watts)
+        ON CONFLICT (device_id, local_day) DO UPDATE
+        SET on_time_ms = daily_stats.on_time_ms + EXCLUDED.on_time_ms,
+            energy_w_ms = daily_stats.energy_w_ms + EXCLUDED.energy_w_ms;
+        cursor_ms := until_ms;
+    END LOOP;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER device_state_accounting
+BEFORE UPDATE OF power_on, speed, ac_mode, temperature_c, accounted_at_ms
+ON device_state FOR EACH ROW EXECUTE FUNCTION account_device_state();
