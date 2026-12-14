@@ -1,0 +1,57 @@
+- Xử lý truyền dòng: 1 điểm                                 Cường
+- Cài đặt cơ chế vào/ra socket trên server: 2 điểm          Đạt
+- Khởi tạo các thông số cho thiết bị: 1 điểm                Cường
+- Quét thiết bị: 2 điểm                                     Đạt
+- Kết nối thiết bị: 2 điểm                                  Cường
+- Lấy thông tin thiết bị: 1 điểm
+- Quản lý thông tin căn nhà: 1 điểm
+- Quản lý thông tin phòng: 1 điểm
+- Quản lý thiết bị trong phòng: 1 điểm
+
+
+
+
+
+
+- Xử lý truyền dòng: 1 điểm                                 Cường
+- Cài đặt cơ chế vào/ra socket trên server: 2 điểm          Đạt
+- Xác thực truy cập điều khiển: 1 điểm                      Đạt
+- Khởi tạo các thông số cho thiết bị: 1 điểm                Cường
+- Quét thiết bị: 2 điểm                                     Cường
+- Kết nối thiết bị: 2 điểm                                  Cường
+- Đổi mật khẩu: 1 điểm                                      Đạt
+- Điều khiển bật tắt: 1 điểm                                Đạt
+- Hẹn giờ: 1 điểm                                           Đạt
+- Điều khiển tốc độ gió: 1 điểm                             Đạt
+- Lựa chọn các chế độ trên điều hòa: 1 điểm                 Đạt
+- Tính toán lượng điện tiêu thụ: 1 điểm                     Đạt
+- Lấy thông tin thiết bị: 1 điểm                            Cường
+- Ghi log hoạt động trên mỗi thiết bị: 1 điểm               Đạt
+- Quản lý thông tin căn nhà: 1 điểm                         Cường
+- Quản lý thông tin phòng: 1 điểm                           Cường
+- Quản lý thiết bị trong phòng: 1 điểm                      Cường
+
+
+
+
+
+
+
+|  |  |  |
+|---|---|---|
+| Xử lý truyền dòng (1đ) | project/src/common/frame.c:26 | frame_read() ghép dữ liệu qua nhiều lần recv(), tách thông điệp bằng \r\n và giữ phần dư. frame_write() gửi đủ dữ liệu rồi thêm \r\n. |
+| Vào/ra socket trên server (2đ) | project/src/device/device.c:62, project/src/device/device.c:27 | listen_on() tạo socket và gọi bind()/listen(). main() gọi accept() và tạo một luồng cho mỗi kết nối. serve_client() đọc yêu cầu, xử lý và gửi phản hồi. |
+| Khởi tạo thông số thiết bị (1đ) | project/src/device/model.c:7, project/src/device/store.c:220 | devices[] định nghĩa ID, loại, tên, IP và công suất của 7 thiết bị. load_device() nạp trạng thái đã lưu hoặc khởi tạo mặc định khi chạy lần đầu. |
+| Quét thiết bị (2đ) | project/src/client/discovery.c:126, project/src/device/protocol.c:466 | Client thử các IP trong dải /24, gửi DISCOVER và hiển thị ID, loại, IP, tên. Server trả thông tin nhận diện. |
+| Kết nối thiết bị (2đ) | project/src/client/discovery.c:108, project/src/client/device_menu.c:101, project/src/device/protocol.c:473 | Client mở TCP và đối chiếu ID thiết bị. Đọc tiếp luồng CONNECT → PASS để hiểu cách đăng nhập bằng mật khẩu, rồi xem nhánh kết nối lại bằng token. |
+| Lấy thông tin thiết bị (1đ) | project/src/device/protocol.c:518, project/src/device/protocol.c:34, project/src/client/device_menu.c:168 | GET INFO trả thông tin nhận diện, khả năng điều khiển, trạng thái và số liệu tổng. show_reply() hiển thị dữ liệu trong terminal. |
+| Quản lý thông tin căn nhà (1đ) | project/src/client/client.c:270, project/src/client/client_store.c:41 | Menu cho đổi tên nhà. Client ghi và đọc lại bản ghi HOUSE. |
+| Quản lý thông tin phòng (1đ) | project/src/client/client.c:122, project/src/client/client_store.c:102 | rooms_menu() cho xem, thêm, đổi tên và xóa phòng. Client lưu phòng theo bản ghi ROOM. |
+| Quản lý thiết bị trong phòng (1đ) | project/src/client/client.c:69, project/src/client/client.c:184, project/src/client/client_store.c:4 | show_devices() lọc theo phòng. assign_room() gán, chuyển hoặc bỏ gán thiết bị. Bản ghi DEVICE lưu liên kết giữa ID thiết bị và ID phòng. |
+
+
+
+
+Các câu hỏi:
+
+vấn đề bây giờ là như nào là sai định dạng mật khẩu, như nào là sai định dạng token
