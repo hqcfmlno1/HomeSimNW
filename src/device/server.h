@@ -15,8 +15,7 @@ typedef struct {
 typedef struct {
     DeviceConfig config;
     DeviceData data;
-    char path[4096];
-    pthread_mutex_t lock;
+    pthread_mutex_t lock;                   // được sử dụng để làm gì
     pthread_cond_t changed;
 } Server;
 

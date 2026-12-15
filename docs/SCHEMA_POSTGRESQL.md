@@ -2,7 +2,7 @@
 
 Một database PostgreSQL lưu dữ liệu cho cả bảy thiết bị, phân tách theo `device_id`. Mỗi tiến trình thiết bị đọc và ghi dữ liệu của mình qua `libpq`. Client gửi lệnh TCP trực tiếp đến thiết bị theo [giao thức hiện tại](GIAO_THUC_KET_NOI_TRUC_TIEP.md). Nhà, phòng, tên hiển thị và token gốc tiếp tục lưu cục bộ trong `client.state`.
 
-File thực thi [schema.sql](../sql/schema.sql) tạo các bảng và trigger `device_state_accounting`. Trigger cộng thời gian bật và điện năng của trạng thái cũ vào `daily_stats` khi cập nhật trạng thái, chia theo ngày UTC+07. Khi xem thống kê, server truy vấn dữ liệu đã lưu và cộng phần thời gian đang chạy chưa được hạch toán. Khi nhập dữ liệu `.state` cũ lần đầu, chương trình đọc từ bản sao và giữ nguyên file gốc.
+File thực thi [schema.sql](../sql/schema.sql) tạo các bảng và trigger `device_state_accounting`. Trigger cộng thời gian bật và điện năng của trạng thái cũ vào `daily_stats` khi cập nhật trạng thái, chia theo ngày UTC+07. Khi xem thống kê, server truy vấn dữ liệu đã lưu và cộng phần thời gian đang chạy chưa được hạch toán. Khi khởi tạo, server đọc hoặc tạo toàn bộ dữ liệu thiết bị trực tiếp trong PostgreSQL. Thư mục chạy lưu dữ liệu và tệp khóa của client cùng log tiến trình demo.
 
 ## Bảng và khóa
 

@@ -9,7 +9,6 @@
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/file.h>
 #include <sys/signalfd.h>
 #include <sys/socket.h>
 #include <sys/time.h>
@@ -81,42 +80,28 @@ static int listen_on(const char *ip, uint16_t port)
  */
 int main(int argc, char **argv)
 {
-    if (argc < 2 || argc > 5) {
-        fprintf(stderr, "Cach dung: %s <device-id> [thu-muc-du-lieu [IP [port]]]\n", argv[0]);
+    if (argc < 2 || argc > 4) {
+        fprintf(stderr, "Cach dung: %s <device-id> [IP [port]]\n", argv[0]);
         return EXIT_FAILURE;
     }
     Server server = { .lock = PTHREAD_MUTEX_INITIALIZER, .changed = PTHREAD_COND_INITIALIZER };
     const DeviceConfig *config = NULL;
     for (size_t i = 0; i < device_count; ++i)
-        if (!strcmp(devices[i].id, argv[1]))
+        if (!strcmp(devices[i].id, argv[1]))                            // device.c include server.h và server.h include model.h nên biết được global var devices
             config = &devices[i];
     if (!config) {
         fprintf(stderr, "Thiet bi khong ton tai: %s\n", argv[1]);
         return EXIT_FAILURE;
     }
     uint64_t port = DEVICE_PORT;
-    if (argc == 5 && (!number(argv[4], &port) || port == 0 || port > UINT16_MAX)) {
+    if (argc == 4 && (!number(argv[3], &port) || port == 0 || port > UINT16_MAX)) {
         fputs("Cong TCP khong hop le.\n", stderr);
         return EXIT_FAILURE;
     }
     server.config = *config;
     server.config.port = (unsigned)port;
-    if (argc >= 4)
-        server.config.ip = argv[3];
-    const char *directory = argc >= 3 ? argv[2] : ".";
-    int length = snprintf(server.path, sizeof(server.path), "%s/%s.state", directory, config->id);
-    char lock_path[4096];
-    int lock_length = snprintf(lock_path, sizeof(lock_path), "%s.lock", server.path);
-    if (length < 0 || (size_t)length >= sizeof(server.path) ||
-        lock_length < 0 || (size_t)lock_length >= sizeof(lock_path)) {
-        fputs("Duong dan du lieu qua dai.\n", stderr);
-        return EXIT_FAILURE;
-    }
-    FILE *state_lock = fopen(lock_path, "a");
-    if (!state_lock || flock(fileno(state_lock), LOCK_EX | LOCK_NB) < 0) {
-        perror(lock_path);
-        return EXIT_FAILURE;
-    }
+    if (argc >= 3)
+        server.config.ip = argv[2];
     int server_fd = listen_on(server.config.ip, (uint16_t)port);
     if (server_fd < 0) {
         perror("listen");
@@ -125,8 +110,8 @@ int main(int argc, char **argv)
     const char *password = getenv("HOMESIM_PASSWORD");
     if (!password)
         password = "HomeSim123";
-    if (!valid_password(password) || !load_device(server.path, &server.data, &server.config, password)) {
-        fprintf(stderr, "Khong the khoi tao du lieu %s.\n", server.path);
+    if (!valid_password(password) || !load_device(&server.data, &server.config, password)) {
+        fprintf(stderr, "Khong the khoi tao du lieu %s trong PostgreSQL.\n", server.config.id);
         return EXIT_FAILURE;
     }
     sigset_t signals;
@@ -196,7 +181,7 @@ int main(int argc, char **argv)
     close(shutdown_fd);
     pthread_mutex_lock(&server.lock);
     bool saved = account(&server.data, &server.config, now_ms()) &&
-                 save_device(server.path, &server.data, server.config.type);
+                 save_device(&server.data, server.config.type);
     if (!saved)
         fputs("Khong the luu trang thai khi thoat.\n", stderr);
     /* Exit with the lock held so no worker can change the final snapshot. */

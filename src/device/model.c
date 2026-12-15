@@ -11,7 +11,7 @@ const DeviceConfig devices[] = {
     {"fan-01", FAN,   "HomeSim Fan",  "127.0.0.13", {20, 40, 60}, DEVICE_PORT},
     {"fan-02", FAN,   "HomeSim Fan",  "127.0.0.14", {20, 40, 60}, DEVICE_PORT},
     {"fan-03", FAN,   "HomeSim Fan",  "127.0.0.15", {20, 40, 60}, DEVICE_PORT},
-    {"ac-01", AC,     "HomeSim AC",   "127.0.0.16", {1200, 1500, 600}, DEVICE_PORT},
+    {"ac-01", AC,     "HomeSim AC",   "127.0.0.16", {1200, 1500, 600}, DEVICE_PORT},            // device port là hằng số được khai báo ở đâu
 };
 const size_t device_count = sizeof(devices) / sizeof(devices[0]);
 const char *const device_types[] = {"LAMP", "FAN", "AIR_CONDITIONER"};

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Kiểm thử PostgreSQL và server thiết bị trong container tạm riêng."""
-import hashlib
 import os
 from pathlib import Path
 import select
@@ -32,8 +31,9 @@ def request(sock, message):
 
 
 def start_device(directory, device, ip, port, env):
-    process = subprocess.Popen([str(ROOT / 'build/device'), device, directory, ip, str(port)],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env)
+    process = subprocess.Popen([str(ROOT / 'build/device'), device, ip, str(port)],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env,
+                               cwd=directory)
     for _ in range(100):
         if process.poll() is not None:
             raise AssertionError(process.stderr.read().decode())
@@ -184,8 +184,9 @@ def run_tests():
             assert timer_id in request(conn, 'TIMERS')
             with tempfile.TemporaryDirectory(prefix='homesim-lock-') as other_directory:
                 duplicate = subprocess.run(
-                    [str(ROOT / 'build/device'), 'fan-01', other_directory, '127.0.0.13', '45925'],
-                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, timeout=5, text=True)
+                    [str(ROOT / 'build/device'), 'fan-01', '127.0.0.13', '45925'],
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, timeout=5,
+                    text=True, cwd=other_directory)
                 assert duplicate.returncode != 0 and 'tien trinh khac' in duplicate.stderr
         finally:
             stop_device(process, conn)
@@ -221,36 +222,27 @@ def run_tests():
         finally:
             stop_device(process, conn)
 
-        salt = bytes(range(16))
-        password = 'OldPass123'
-        digest = hashlib.pbkdf2_hmac('sha256', password.encode(), salt, 210000)
-        now = int(time.time() * 1000)
-        day = (now + 25200000) // 86400000 * 86400000 - 25200000
-        timer_id = str(uuid.uuid4())
-        old = Path(directory) / 'ac-01.state'
-        content = (f'CREDENTIAL PBKDF2_SHA256_210000 {salt.hex()} {digest.hex()}\n'
-                   f'STATE 0 {now} 0 24\n'
-                   f'TIMER {timer_id} 1 120 {now + 120000} 0 {APP}\n'
-                   f'DAILY_STATS {day} 3600000 4320000000\n'
-                   f'LOG {now} TIMER_ADDED {APP} {timer_id}\n')
-        old.write_text(content)
+        old_state = Path(directory) / 'ac-01.state'
+        old_state.write_text('dữ liệu cũ không hợp lệ\n')
         process, conn = start_device(directory, 'ac-01', '127.0.0.16', 45924, env)
         try:
-            assert request(conn, f'CONNECT_PASS {APP} {password}').startswith('200 TOKEN ')
+            assert request(conn, f'CONNECT_PASS {APP} HomeSim123').startswith('200 TOKEN ')
+            assert 'STATE OFF NA COOL 24 0' in request(conn, 'INFO')
+            assert old_state.read_text() == 'dữ liệu cũ không hợp lệ\n'
+            timer_id = request(conn, 'TIMER_ADD ON 120').split()[2]
             assert timer_id in request(conn, 'TIMERS')
-            assert sql("SELECT timer_id FROM logs WHERE device_id='ac-01'") == timer_id
             assert request(conn, 'MODE DRY') == '409 DEVICE_OFF'
             assert request(conn, 'TEMPERATURE 20') == '409 DEVICE_OFF'
             assert request(conn, 'POWER ON') == '200 POWER ON'
             assert request(conn, 'MODE DRY') == '200 MODE DRY'
             assert request(conn, 'TEMPERATURE 20') == '200 TEMP 20'
             year = time.gmtime(time.time() + 7 * 3600).tm_year
-            assert int(request(conn, f'STATS YEAR {year}').split()[2]) >= 3600000
-            assert old.read_text() == content
+            assert int(request(conn, f'STATS YEAR {year}').split()[2]) >= 0
+            assert sql("SELECT timer_id FROM timers WHERE device_id='ac-01'") == timer_id
             assert request(conn, 'CHANGE_PASSWORD WrongPass NewPass123') == '403 WRONG_PASSWORD'
             assert request(conn, 'INFO').startswith('200 INFO ')
-            assert request(conn, f'CHANGE_PASSWORD {password} {password}') == '422 INVALID_VALUE'
-            assert request(conn, f'CHANGE_PASSWORD {password} NewPass123') == '200 PASSWORD_CHANGED'
+            assert request(conn, 'CHANGE_PASSWORD HomeSim123 HomeSim123') == '422 INVALID_VALUE'
+            assert request(conn, 'CHANGE_PASSWORD HomeSim123 NewPass123') == '200 PASSWORD_CHANGED'
             assert request(conn, 'INFO') == '401 UNAUTHORIZED'
             assert request(conn, f'CONNECT_PASS {APP} NewPass123').startswith('200 TOKEN ')
         finally:

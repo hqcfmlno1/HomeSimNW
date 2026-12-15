@@ -11,50 +11,6 @@
 static PGconn *db;
 static const DeviceConfig *device_config;
 
-/* Đọc bản sao tệp cũ để việc nhập không làm thay đổi dữ liệu gốc. */
-static bool import_legacy(const char *path, DeviceData *data,
-                          const DeviceConfig *config, const char *password)
-{
-    char temporary[] = "/tmp/homesim-import-XXXXXX";
-    int fd = mkstemp(temporary);
-    if (fd < 0)
-        return false;
-    FILE *source = fopen(path, "rb");
-    if (source) {
-        FILE *copy = fdopen(fd, "wb");
-        if (!copy) {
-            fclose(source);
-            close(fd);
-            unlink(temporary);
-            return false;
-        }
-        char buffer[4096];
-        size_t size;
-        bool ok = true;
-        while ((size = fread(buffer, 1, sizeof(buffer), source)) != 0)
-            if (fwrite(buffer, 1, size, copy) != size) {
-                ok = false;
-                break;
-            }
-        if (ferror(source)) ok = false;
-        if (fclose(copy) != 0) ok = false;
-        fclose(source);
-        if (!ok) {
-            unlink(temporary);
-            return false;
-        }
-    } else {
-        int error = errno;
-        close(fd);
-        unlink(temporary);
-        if (error != ENOENT)
-            return false;
-    }
-    bool ok = load_device_file(temporary, data, config, password);
-    unlink(temporary);
-    return ok;
-}
-
 /* Thực hiện câu SQL có tham số và kiểm tra kết quả. */
 static PGresult *query(const char *sql, int count, const char *const *params)
 {
@@ -132,7 +88,7 @@ static bool insert_initial(const DeviceData *data, DeviceType type)
 }
 
 /* Ghi token, lịch và nhật ký của thiết bị trong transaction hiện tại. */
-static bool save_records(const DeviceData *data, bool initial)
+static bool save_records(const DeviceData *data)
 {
     const char *id[] = {device_config->id};
     if (!command("DELETE FROM tokens WHERE device_id=$1", 1, id) ||
@@ -167,24 +123,12 @@ static bool save_records(const DeviceData *data, bool initial)
         if (!command("INSERT INTO logs SELECT $1,COALESCE(MAX(log_id),0)+1,$2::bigint,$3,$4::uuid,$5::uuid,$6 FROM logs WHERE device_id=$1", 6, v))
             return false;
     }
-    if (initial) {
-        for (size_t i = 0; i < data->day_count; ++i) {
-            char day[32], on[32], energy[32];
-            snprintf(day, sizeof(day), "%" PRId64, data->days[i].day);
-            snprintf(on, sizeof(on), "%" PRIu64, data->days[i].on_ms);
-            snprintf(energy, sizeof(energy), "%" PRIu64, data->days[i].watt_ms);
-            const char *v[] = {device_config->id,day,on,energy};
-            if (!command("INSERT INTO daily_stats VALUES ($1, (to_timestamp($2::bigint/1000.0) AT TIME ZONE 'UTC' + interval '7 hours')::date, $3::bigint,$4::bigint)", 4, v))
-                return false;
-        }
-    }
     return true;
 }
 
 /* Lưu trạng thái hiện tại và các bản ghi liên quan cùng một transaction. */
-bool save_device(const char *path, const DeviceData *data, DeviceType type)
+bool save_device(const DeviceData *data, DeviceType type)
 {
-    (void)path;
     char speed[16], temp[16], accounted[32], salt[33], hash[65];
     snprintf(speed, sizeof(speed), "%u", data->state.fan.speed);
     snprintf(temp, sizeof(temp), "%u", data->state.ac.temperature);
@@ -199,7 +143,7 @@ bool save_device(const char *path, const DeviceData *data, DeviceType type)
         return false;
     bool ok = command("UPDATE device_state SET power_on=$2::boolean,speed=$3::smallint,ac_mode=$4,temperature_c=$5::smallint,accounted_at_ms=$6::bigint WHERE device_id=$1 AND (power_on,speed,ac_mode,temperature_c,accounted_at_ms) IS DISTINCT FROM ($2::boolean,$3::smallint,$4,$5::smallint,$6::bigint)",6,state) &&
               command("UPDATE credentials SET salt=decode($2,'hex'),password_hash=decode($3,'hex') WHERE device_id=$1",3,credential) &&
-              save_records(data,false);
+              save_records(data);
     if (ok && command("COMMIT",0,NULL))
         return true;
     command("ROLLBACK",0,NULL);
@@ -261,9 +205,8 @@ static bool load_records(DeviceData *data, DeviceType type)
     return true;
 }
 
-/* Kết nối database, nhập tệp cũ một lần hoặc đọc dữ liệu đã có. */
-bool load_device(const char *path, DeviceData *data, const DeviceConfig *config,
-                 const char *initial_password)
+/* Kết nối database và tạo hoặc đọc dữ liệu thiết bị. */
+bool load_device(DeviceData *data, const DeviceConfig *config, const char *initial_password)
 {
     const char *url = getenv("HOMESIM_DATABASE_URL");
     if (!url || !*url) {
@@ -296,15 +239,21 @@ bool load_device(const char *path, DeviceData *data, const DeviceConfig *config,
         return false;
     }
     if (!exists) {
-        if (!import_legacy(path,data,config,initial_password) || !command("BEGIN",0,NULL))
+        *data = (DeviceData){0};
+        if (!password_create(initial_password, &data->verifier))
             return false;
-        bool ok = insert_initial(data,config->type) && save_records(data,true);
-        if (ok && command("COMMIT",0,NULL)) {
-            free(data->logs); data->logs = NULL; data->log_count = 0;
-            free(data->days); data->days = NULL; data->day_count = 0;
+        if (config->type == FAN)
+            data->state.fan.speed = 1;
+        if (config->type == AC)
+            data->state.ac.temperature = 24;
+        data->accounted_at = now_ms();
+        if (!command("BEGIN",0,NULL))
+            return false;
+        bool ok = insert_initial(data,config->type) && save_records(data);
+        if (ok && command("COMMIT",0,NULL))
             return true;
-        }
         command("ROLLBACK",0,NULL);
+        free_device(data);
         return false;
     }
     if (!load_records(data,config->type))
@@ -325,7 +274,7 @@ bool load_device(const char *path, DeviceData *data, const DeviceConfig *config,
     /* Không tính điện trong thời gian tiến trình thiết bị đã dừng. */
     if (!command("SELECT set_config('homesim.skip_accounting','on',false)",0,NULL))
         return false;
-    bool ok = save_device(path,data,config->type);
+    bool ok = save_device(data,config->type);
     if (!command("SELECT set_config('homesim.skip_accounting','off',false)",0,NULL))
         return false;
     if (ok) {
@@ -341,7 +290,6 @@ bool load_device(const char *path, DeviceData *data, const DeviceConfig *config,
     }
     if (ok) {
         free(data->logs); data->logs = NULL; data->log_count = 0;
-        free(data->days); data->days = NULL; data->day_count = 0;
     }
     return ok;
 }

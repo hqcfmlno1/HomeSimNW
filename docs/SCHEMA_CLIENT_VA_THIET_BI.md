@@ -1,6 +1,6 @@
 # HOME SIM — Schema client và thiết bị
 
-> Tài liệu này mô tả bản thiết kế và định dạng tệp cũ, được giữ để tham khảo và nhập dữ liệu cũ. Bản hiện tại lưu dữ liệu thiết bị trong [PostgreSQL](SCHEMA_POSTGRESQL.md), dùng `client.state` cho dữ liệu client và áp dụng [giao thức mới](GIAO_THUC_KET_NOI_TRUC_TIEP.md). Các tên tệp server, trạng thái phiên và lệnh cũ bên dưới không mô tả bản đang chạy.
+> Bản hiện tại lưu dữ liệu thiết bị trong [PostgreSQL](SCHEMA_POSTGRESQL.md), dùng `client.state` cho dữ liệu client và áp dụng [giao thức mới](GIAO_THUC_KET_NOI_TRUC_TIEP.md). Các bảng tệp server bên dưới chỉ là mô hình cũ để tham khảo.
 
 Các kiểu C11 bên dưới mô tả dữ liệu trong chương trình. Khi ghi file, xuất từng trường thành văn bản. Giao tiếp TCP theo [Giao thức kết nối trực tiếp](GIAO_THUC_KET_NOI_TRUC_TIEP.md).
 

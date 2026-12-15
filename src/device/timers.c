@@ -11,7 +11,7 @@
  */
 bool commit_device(Server *server, DeviceData *next)
 {
-    if (!save_device(server->path, next, server->config.type)) {
+    if (!save_device(next, server->config.type)) {
         free_device(next);
         return false;
     }

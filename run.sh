@@ -38,7 +38,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
 for id in lamp-01 lamp-02 lamp-03 fan-01 fan-02 fan-03 ac-01; do
-    ./build/device "$id" "$data_dir" >"$data_dir/$id.process.log" 2>&1 &
+    ./build/device "$id" >"$data_dir/$id.process.log" 2>&1 &
     pids="$pids $!"
 done
 
