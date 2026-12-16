@@ -1,36 +1,33 @@
-% Biên dịch bằng XeLaTeX hoặc Tectonic với các phông DejaVu.
-\documentclass[11pt,a4paper]{article}
-\usepackage[a4paper,margin=22mm,top=19mm,bottom=19mm]{geometry}
+% !TEX program = xelatex
+% Biên dịch bằng XeLaTeX hoặc Tectonic. Logo bìa nằm trong assets/.
+\documentclass[12pt]{article}
 \usepackage{fontspec}
-\setmainfont{DejaVu Sans}
-\setmonofont{DejaVu Sans Mono}[Scale=MatchLowercase]
-\usepackage{array,tabularx,booktabs}
-\usepackage{xcolor}
-\usepackage{fancyhdr}
-\usepackage{titlesec}
+\IfFontExistsTF{Times New Roman}
+  {\setmainfont{Times New Roman}}
+  {\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,
+     ItalicFont=*-italic,BoldItalicFont=*-bolditalic]}
+\IfFontExistsTF{FreeMono}{\setmonofont{FreeMono}[Scale=.88]}
+  {\IfFontExistsTF{Noto Sans Mono}{\setmonofont{Noto Sans Mono}[Scale=.86]}{}}
+\usepackage[fontsize=13pt]{scrextend}
+\usepackage[paperheight=29.7cm,paperwidth=21cm,right=2cm,left=3cm,top=2cm,bottom=2.5cm]{geometry}
+\usepackage{indentfirst,needspace}
+\setlength{\parskip}{5pt}
+\setlength{\emergencystretch}{3em}
+\usepackage{graphicx,booktabs,tabularx,array,xcolor,tikz,tcolorbox}
+\usetikzlibrary{calc}
 \usepackage[hidelinks]{hyperref}
-\definecolor{ink}{HTML}{162332}
-\definecolor{accent}{HTML}{164967}
-\definecolor{muted}{HTML}{475667}
-\hypersetup{pdftitle={Tình huống giao thức HomeSim},pdfsubject={Kết nối trực tiếp qua TCP}}
-\titleformat{\section}{\Large\bfseries\color{accent}}{\thesection}{0.6em}{}
-\titleformat{\subsection}{\normalsize\bfseries\color{accent}}{}{0em}{}
-\titlespacing*{\section}{0pt}{0pt}{0.75em}
-\titlespacing*{\subsection}{0pt}{0.8em}{0.35em}
-\pagestyle{fancy}
-\fancyhf{}
-\fancyfoot[L]{\footnotesize\color{muted}HomeSim / Giao thức TCP}
-\fancyfoot[R]{\footnotesize\color{muted}\thepage}
-\renewcommand{\headrulewidth}{0pt}
-\setlength{\headheight}{14pt}
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{0.5em}
-\setlength{\emergencystretch}{2em}
-\renewcommand{\arraystretch}{1.18}
+\hypersetup{pdftitle={Tình huống giao thức HomeSim},
+  pdfauthor={Bùi Tuấn Đạt, Hoàng Quốc Cường},
+  pdfsubject={Kết nối trực tiếp qua TCP}}
+\urlstyle{tt}
+\renewcommand{\contentsname}{Mục lục}
+\setcounter{tocdepth}{2}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.14}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcommand{\wire}[1]{\texttt{\detokenize{#1}}}
-\newcommand{\focus}[1]{\textbf{\color{accent}#1}}
+\newcommand{\focus}[1]{\textbf{#1}}
 \newcommand{\eSyntax}{\wire{400 INVALID_SYNTAX}}
 \newcommand{\eUnknown}{\wire{400 UNKNOWN_COMMAND}}
 \newcommand{\eAuth}{\wire{401 UNAUTHORIZED}}
@@ -40,23 +37,72 @@
 \newcommand{\eLimit}{\wire{409 TIMER_LIMIT}}
 \newcommand{\eValue}{\wire{422 INVALID_VALUE}}
 \newcommand{\eStore}{\wire{500 STORAGE_FAILED}}
+
 \begin{document}
-\color{ink}
-{\color{accent}\rule{11mm}{1.4pt}}\par
-{\Huge\bfseries Tình huống giao thức HomeSim\par}
-{\large Client kết nối trực tiếp đến thiết bị qua TCP\par}
-\smallskip
+\pagestyle{plain}
+\begin{titlepage}
+\hypersetup{pageanchor=false}
+\begin{tikzpicture}[overlay,remember picture]
+\draw[line width=3pt]
+  ($(current page.north west)+(3.0cm,-2.0cm)$)
+  rectangle ($(current page.south east)+(-2.0cm,2.5cm)$);
+\draw[line width=.5pt]
+  ($(current page.north west)+(3.1cm,-2.1cm)$)
+  rectangle ($(current page.south east)+(-2.1cm,2.6cm)$);
+\end{tikzpicture}
+\begin{center}
+\vspace{-6pt}
+{\fontsize{12pt}{15pt}\selectfont HANOI UNIVERSITY OF SCIENCE AND TECHNOLOGY} \\[2pt]
+\textbf{\fontsize{13pt}{16pt}\selectfont SCHOOL OF INFORMATION AND COMMUNICATIONS TECHNOLOGY}
+
+\vspace{.6cm}
+\includegraphics[width=1.53cm,height=2.26cm]{assets/hust-logo.png}
+
+\vspace{1.2cm}
+{\fontsize{14pt}{17pt}\selectfont NETWORK PROGRAMMING} \\[12pt]
+\textbf{\fontsize{16pt}{19pt}\selectfont PROJECT REPORT}
+\end{center}
+
+\vspace{1.2cm}
+
+\begin{center}
+\begin{minipage}{.9\textwidth}
+\centering
+\textbf{\fontsize{15pt}{23pt}\selectfont HOMESIM: Tình huống giao thức TCP}
+
+\end{minipage}
+
+\par
+\vspace{1.35cm}
+\begin{tabular}{l l}
+  \multicolumn{2}{l}{\fontsize{14pt}{17pt}\selectfont\textbf{Project Team}} \\[4pt]
+  Bùi Tuấn Đạt & 20235906 \\[3pt]
+  Hoàng Quốc Cường & 20235903 \\
+\end{tabular}
+
+\vfill
+{\fontsize{14pt}{17pt}\selectfont HANOI, DECEMBER 2026}
+\end{center}
+\vspace{1.2cm}
+\end{titlepage}
+
+\hypersetup{pageanchor=true}
+\pagenumbering{roman}
+{\setlength{\parskip}{0pt}\fontsize{11pt}{12.1pt}\selectfont\tableofcontents}
+\clearpage
+\pagenumbering{arabic}
+
+\section{Kết nối TCP và ranh giới thông điệp}
+
 Tài liệu bao quát 15 dòng request và 9 response lỗi trong bản giao thức.
 Các đoạn ghi \focus{Đối chiếu code} mô tả hành vi có thể kiểm tra trong mã
 hiện tại. Mục 6 liệt kê các nội dung bổ sung và cách xử lý khi mất phản hồi.
-
-\section{Kết nối TCP và ranh giới thông điệp}
 
 Mỗi thiết bị lắng nghe trên một địa chỉ IP và cổng. Client có thể giữ một
 socket cho mỗi thiết bị đã mở. Nhà, phòng, tên tự đặt và việc gán thiết bị
 vào phòng là dữ liệu cục bộ của client.
 
-\begin{tabularx}{\linewidth}{@{}L{.28\linewidth}Y@{}}
+{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.28\linewidth}Y@{}}
 \toprule
 \textbf{Tình huống} & \textbf{Kết quả và cách xử lý}\\
 \midrule
@@ -82,7 +128,7 @@ Khi thoát app, client đóng các socket. Khi quay về màn hình chính, clie
 có thể giữ socket của thiết bị để dùng lại. Việc đóng TCP kết thúc phiên
 trên socket đó và token đã lưu vẫn dùng được khi còn hợp lệ.\\
 \bottomrule
-\end{tabularx}
+\end{tabularx}\par}
 
 \textbf{Ký hiệu.} Trường trong dấu \wire{< >} là giá trị cần thay.
 Mã \wire{200} mở đầu response thành công. Response lỗi gồm mã số và
@@ -99,10 +145,9 @@ hoặc \wire{LOGS}.
 \wire{src/device/timers.c}, \wire{src/device/pgstore.c},
 \wire{src/client/discovery.c}, \wire{src/client/device_menu.c}.}
 
-\newpage
 \section{Quét và xác thực thiết bị}
 
-\begin{tabularx}{\linewidth}{@{}L{.32\linewidth}Y@{}}
+{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.32\linewidth}Y@{}}
 \toprule
 \textbf{Request và điều kiện} & \textbf{Thành công và các nhánh lỗi}\\
 \midrule
@@ -132,7 +177,7 @@ Mọi thiết bị. Token gồm 64 ký tự hex thường. &
 \eAuth{} nếu token sai, hết hạn, đã bị thu hồi hoặc thuộc app khác.
 \eStore{} nếu không xóa được bản ghi hết hạn hoặc không dựng được phản hồi.\\
 \bottomrule
-\end{tabularx}
+\end{tabularx}\par}
 
 \subsection{Quét thấy, quét hụt và đổi IP}
 Client thử các địa chỉ từ \wire{.1} đến \wire{.254} của mạng IPv4 \wire{/24}
@@ -158,10 +203,9 @@ khớp nhưng đã hết hạn, thiết bị xóa bản ghi lúc kiểm tra. Nh�
 client bỏ token đã lưu cho thiết bị và yêu cầu nhập lại mật khẩu. Khi
 \wire{CONNECT_PASS} trả \wire{200 TOKEN}, client lưu token mới và hạn mới.
 
-\newpage
 \section{Xem thông tin và điều khiển}
 
-\begin{tabularx}{\linewidth}{@{}L{.30\linewidth}Y@{}}
+{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.30\linewidth}Y@{}}
 \toprule
 \textbf{Request và điều kiện} & \textbf{Thành công và các nhánh lỗi}\\
 \midrule
@@ -188,7 +232,7 @@ Ví dụ \wire{MODE AUTO} trả \eValue.\\
 \wire{200 TEMP <temperature>}. Giá trị là số nguyên từ 18 đến 30.
 Ví dụ \wire{TEMPERATURE 24.5} hoặc \wire{TEMPERATURE 31} trả \eValue.\\
 \bottomrule
-\end{tabularx}
+\end{tabularx}\par}
 
 Cả bốn lệnh điều khiển trả \eSyntax{} nếu sai số trường, \eAuth{} nếu
 phiên chưa xác thực hoặc token mất hiệu lực, và \eStore{} nếu lưu thay đổi
@@ -202,7 +246,7 @@ trả \wire{200} cùng giá trị đó, bỏ qua bước lưu và log thay đổ
 Nếu có thay đổi thật, phản hồi thành công được dựng sau khi thiết bị lưu
 thay đổi. Một app khác hoặc lịch hẹn có thể đổi trạng thái tiếp sau đó.
 
-\subsection{Ví dụ đầy đủ của \wire{INFO}}
+\subsection{Ví dụ đầy đủ của INFO}
 \begin{verbatim}
 200 INFO fan-01 FAN HomeSim%20Fan
 CAP POWER 60
@@ -221,7 +265,6 @@ trạng thái thực tế và thông số đã đặt. Trường không áp dụ
 Khi tắt, \wire{power_w} bằng \wire{0}, còn tốc độ, chế độ hoặc nhiệt độ
 đã đặt vẫn có thể xuất hiện. Mọi loại thiết bị xem được \wire{INFO} khi tắt.
 
-\newpage
 \section{Thống kê và đổi mật khẩu}
 
 \subsection{Thống kê theo ngày, tháng hoặc năm}
@@ -229,7 +272,7 @@ Mọi thiết bị hỗ trợ ba request dưới đây khi phiên hợp lệ, k�
 đang tắt. Phản hồi chung là \wire{200 STATS <on_time_ms> <energy_wh>}.
 Client dùng kỳ đã chọn để gắn nhãn kết quả trên màn hình.
 
-\begin{tabularx}{\linewidth}{@{}L{.39\linewidth}Y@{}}
+{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.39\linewidth}Y@{}}
 \toprule
 \textbf{Request} & \textbf{Tình huống cần kiểm tra}\\
 \midrule
@@ -244,7 +287,7 @@ Năm nằm trong khoảng 1970--9999 và kỳ đã bắt đầu.
 \wire{STATS YEAR 1969} và \wire{STATS YEAR 9999} lần lượt minh họa lỗi
 ngoài phạm vi và kỳ tương lai tại thời điểm lập tài liệu. Cả hai trả \eValue.\\
 \bottomrule
-\end{tabularx}
+\end{tabularx}\par}
 
 \textbf{Các lỗi chung.} Thiếu hoặc thừa trường trả \eSyntax.
 Ví dụ \wire{STATS DAY} thiếu ngày. Gửi đủ trường nhưng sai loại kỳ, như
@@ -266,7 +309,7 @@ Thiết bị xóa mọi token của mình, chuyển phiên vừa đổi về ch�
 giữ TCP. Các socket khác bị từ chối ở request cần quyền tiếp theo. Token
 của các thiết bị khác tiếp tục theo hạn riêng.
 
-\begin{tabularx}{\linewidth}{@{}L{.55\linewidth}Y@{}}
+{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.55\linewidth}Y@{}}
 \toprule
 \textbf{Tình huống} & \textbf{Response}\\
 \midrule
@@ -277,12 +320,11 @@ Cả hai đúng định dạng nhưng mật khẩu cũ sai. Thiết bị giữ p
 Mật khẩu cũ đúng và mật khẩu mới trùng mật khẩu cũ. & \eValue\\
 Lỗi lưu mật khẩu hoặc thu hồi token, hoặc lỗi nội bộ khi xử lý. & \eStore\\
 \bottomrule
-\end{tabularx}
+\end{tabularx}\par}
 
 Khi thành công, client bỏ token đã lưu và xác thực lại bằng mật khẩu mới.
 Nếu mất response sau khi gửi lệnh đổi, xem cách xác minh tại mục 6.
 
-\newpage
 \section{Lịch hẹn bật hoặc tắt}
 
 Mọi loại thiết bị hỗ trợ các lệnh lịch dưới đây, kể cả khi đang tắt.
@@ -290,7 +332,7 @@ Cả ba cần phiên hợp lệ. Sai số trường trả \eSyntax. Phiên khôn
 trả \eAuth. Lỗi đọc hoặc lưu dữ liệu cần thiết, dọn token hay dựng
 response trả \eStore.
 
-\begin{tabularx}{\linewidth}{@{}L{.32\linewidth}Y@{}}
+{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.32\linewidth}Y@{}}
 \toprule
 \textbf{Request} & \textbf{Phản hồi và trường hợp biên}\\
 \midrule
@@ -314,11 +356,11 @@ Thiết bị ghi log và xóa lịch chờ. ID sai định dạng UUID v4 trả 
 ID hợp lệ nhưng lịch đã chạy, đã bị hủy, bị bỏ lỡ hoặc chưa từng tồn tại
 trả \eTimer. Sau lỗi này, client gọi \wire{TIMERS} để tải lại.\\
 \bottomrule
-\end{tabularx}
+\end{tabularx}\par}
 
-\subsection{Ví dụ response của \wire{TIMERS}}
+\subsection{Ví dụ response của TIMERS}
 \begingroup
-\fontsize{8}{11}\selectfont
+\fontsize{8.8}{11}\selectfont
 \begin{verbatim}
 200 COUNT 1
 TIMER 11111111-1111-4111-8111-111111111111 OFF 1797415260000 PENDING 22222222-2222-4222-8222-222222222222
@@ -346,10 +388,9 @@ nhỏ hơn thời điểm nạp dữ liệu, ghi \wire{TIMER_MISSED} và xóa ch
 Lịch chưa đến hạn vẫn chờ. Hành vi này liên quan tới tiến trình thiết bị
 bị dừng, còn mất kết nối client vẫn cho phép lịch chạy.
 
-\newpage
 \section{Các mã lỗi và thứ tự xử lý}
 
-\begin{tabularx}{\linewidth}{@{}L{.39\linewidth}Y@{}}
+{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.39\linewidth}Y@{}}
 \toprule
 \textbf{Response chính xác} & \textbf{Hành động phía client}\\
 \midrule
@@ -363,7 +404,7 @@ bị dừng, còn mất kết nối client vẫn cho phép lịch chạy.
 \eValue & Giữ phiên, cho sửa giá trị và gửi lại nếu người dùng muốn.\\
 \eStore & Kiểm tra trạng thái hoặc kết quả thao tác ghi trước khi thử lại.\\
 \bottomrule
-\end{tabularx}
+\end{tabularx}\par}
 
 \subsection{Khi request mắc nhiều lỗi cùng lúc}
 \focus{Đối chiếu code.} Thiết bị kiểm tra lần lượt: frame rỗng hoặc chỉ có
@@ -372,7 +413,7 @@ lệnh cần quyền, giá trị tham số, rồi điều kiện trạng thái h
 Với \wire{CHANGE_PASSWORD}, thiết bị kiểm tra định dạng hai mật khẩu trước,
 xác minh mật khẩu cũ rồi mới kiểm tra trùng mật khẩu mới.
 
-\begin{tabularx}{\linewidth}{@{}L{.55\linewidth}Y@{}}
+{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.55\linewidth}Y@{}}
 \toprule
 \textbf{Request hoặc tình huống} & \textbf{Kết quả đầu tiên}\\
 \midrule
@@ -383,7 +424,7 @@ Frame rỗng, hoặc \wire{POWER ON EXTRA} & \eSyntax\\
 Quạt tắt, đã xác thực, gửi \wire{SPEED 99} & \eValue\\
 Quạt tắt, đã xác thực, gửi \wire{SPEED 2} & \eOff\\
 \bottomrule
-\end{tabularx}
+\end{tabularx}\par}
 
 \subsection{Các tình huống bổ sung từ mã nguồn}
 \textbf{Mất response hoặc kết quả lưu chưa rõ.} Timeout hay mất TCP có
