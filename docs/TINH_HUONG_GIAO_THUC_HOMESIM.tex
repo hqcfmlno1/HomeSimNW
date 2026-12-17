@@ -453,8 +453,9 @@ Dưới 32 lịch chờ. Hẹn bật sau 1 giây. &
 \timerrecord{200 }{ON}{PENDING} &
 — \\
 \addlinespace[2pt]
-\wire{TIMER\_ADD OFF 0} &
-Thời gian chờ quá nhỏ; thử thêm 4294967296 giây. &
+\wire{TIMER\_ADD OFF 0}\newline
+\wire{TIMER\_ADD OFF 4294967296} &
+\wire{delay\_s} ngoài khoảng 1--4294967295 giây, tức nhỏ hơn 1 hoặc lớn hơn 4294967295. &
 — &
 \wire{422 INVALID\_VALUE} \\
 \addlinespace[2pt]
