@@ -483,14 +483,17 @@ ID không đúng định dạng UUID v4. &
 ID hợp lệ nhưng chưa từng tồn tại, vừa chạy hoặc đã bị hủy. &
 — &
 \wire{404 TIMER\_NOT\_FOUND} \\
-\addlinespace[2pt]
-\wire{INFO} và \wire{TIMERS} &
-Trên đèn đang bật, tạo duy nhất một lịch tắt. Đóng TCP, chờ qua mốc hẹn, rồi kết nối và xác thực lại. &
+\midrule
+\wire{INFO} &
+Đèn đang bật, tạo một lịch tắt rồi đóng TCP. Qua mốc hẹn, kết nối và xác thực lại. &
 \wire{200 INFO <device\_id> LAMP <name>}\wirelf
 \wire{CAP POWER <max\_w>}\wirelf
-\wire{STATE OFF NA NA NA 0}\newline
-\wire{200 COUNT 0}\newline
-Hai response, mỗi response kết thúc bằng \framing{}. &
+\wire{STATE OFF NA NA NA 0} &
+— \\
+\addlinespace[2pt]
+\wire{TIMERS} &
+Lịch tắt vừa chạy là lịch duy nhất. Gửi trên kết nối mới đã xác thực. &
+\wire{200 COUNT 0} &
 — \\
 
 \end{protocoltable}
