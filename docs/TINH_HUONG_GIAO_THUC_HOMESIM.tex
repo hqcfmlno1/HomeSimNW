@@ -10,13 +10,13 @@
   {\IfFontExistsTF{Noto Sans Mono}{\setmonofont{Noto Sans Mono}[Scale=.86]}{}}
 \usepackage[fontsize=13pt]{scrextend}
 \usepackage[paperheight=29.7cm,paperwidth=21cm,right=2cm,left=3cm,top=2cm,bottom=2.5cm]{geometry}
-\usepackage{indentfirst,needspace}
+\usepackage{indentfirst}
 \setlength{\parskip}{5pt}
 \setlength{\emergencystretch}{3em}
-\usepackage{graphicx,booktabs,tabularx,array,xcolor,tikz,tcolorbox}
+\usepackage{graphicx,booktabs,tabularx,array,tikz}
 \usetikzlibrary{calc}
 \usepackage[hidelinks]{hyperref}
-\hypersetup{pdftitle={Tình huống giao thức HomeSim},
+\hypersetup{pdftitle={Đặc tả kiểm thử giao thức HomeSim},
   pdfauthor={Bùi Tuấn Đạt, Hoàng Quốc Cường},
   pdfsubject={Kết nối trực tiếp qua TCP}}
 \urlstyle{tt}
@@ -27,7 +27,6 @@
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcommand{\wire}[1]{\texttt{\detokenize{#1}}}
-\newcommand{\focus}[1]{\textbf{#1}}
 \newcommand{\eSyntax}{\wire{400 INVALID_SYNTAX}}
 \newcommand{\eUnknown}{\wire{400 UNKNOWN_COMMAND}}
 \newcommand{\eAuth}{\wire{401 UNAUTHORIZED}}
@@ -68,7 +67,7 @@
 \begin{center}
 \begin{minipage}{.9\textwidth}
 \centering
-\textbf{\fontsize{15pt}{23pt}\selectfont HOMESIM: Tình huống giao thức TCP}
+\textbf{\fontsize{15pt}{23pt}\selectfont HOMESIM: Đặc tả kiểm thử giao thức TCP}
 
 \end{minipage}
 
@@ -92,353 +91,224 @@
 \clearpage
 \pagenumbering{arabic}
 
-\section{Kết nối TCP và ranh giới thông điệp}
+\section{Quy ước kết nối và lỗi chung}
 
-Tài liệu bao quát 15 dòng request và 9 response lỗi trong bản giao thức.
-Các đoạn ghi \focus{Đối chiếu code} mô tả hành vi có thể kiểm tra trong mã
-hiện tại. Mục 6 liệt kê các nội dung bổ sung và cách xử lý khi mất phản hồi.
+Mở TCP trực tiếp tới thiết bị, cổng mặc định \wire{45001}.
+IP mặc định của đèn \wire{lamp-01}, quạt \wire{fan-01} và điều hòa
+\wire{ac-01} lần lượt là \wire{127.0.0.10}, \wire{127.0.0.13}, \wire{127.0.0.16}.
 
-Mỗi thiết bị lắng nghe trên một địa chỉ IP và cổng. Client có thể giữ một
-socket cho mỗi thiết bị đã mở. Nhà, phòng, tên tự đặt và việc gán thiết bị
-vào phòng là dữ liệu cục bộ của client.
+Thay \wire{<...>} bằng giá trị test và giữ nguyên hoa thường của từ khóa.
+Thêm \texttt{\textbackslash r\textbackslash n} cuối mỗi request và response.
+Các dòng trong một response ngăn bằng \texttt{\textbackslash n}.
+Mốc thời gian dùng Unix mili giây.
 
-{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.28\linewidth}Y@{}}
+\subsection{Truyền dòng TCP}
+{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.49\linewidth}Y@{}}
 \toprule
-\textbf{Tình huống} & \textbf{Kết quả và cách xử lý}\\
+\textbf{Dữ liệu gửi trên một socket} & \textbf{Kết quả mong đợi}\\
 \midrule
-Đóng khung thông điệp &
-Mỗi request hoặc response kết thúc bằng \texttt{\textbackslash r\textbackslash n}. Response nhiều dòng
-dùng \texttt{\textbackslash n} giữa các dòng. Ví dụ \texttt{INFO\textbackslash r\textbackslash n} là một request hoàn
-chỉnh. Các ví dụ ở những mục sau lược bỏ dấu kết thúc.\\
-Dữ liệu đến từng phần &
-Reader ghép byte qua nhiều lần \wire{recv}, kể cả khi \texttt{\textbackslash r} và
-\texttt{\textbackslash n} đến riêng. Nó đợi đủ một thông điệp rồi mới chuyển cho bộ xử lý.\\
-Nhiều request đến cùng lượt &
-Ví dụ \texttt{DISCOVER\textbackslash r\textbackslash nINFO\textbackslash r\textbackslash n} tạo hai response theo thứ tự trên cùng
-socket. Khi chưa xác thực, response thứ hai là \eAuth. Giữa các socket, thứ tự thực thi phụ thuộc vào khóa của thiết bị.\\
-EOF hoặc socket lỗi &
-EOF đúng ranh giới kết thúc phiên. Nếu còn thông điệp dở, hoặc \wire{recv}
-gặp lỗi, phía thiết bị đóng TCP. Client có thể mở lại và xác thực lại.\\
-Frame vượt giới hạn hoặc có NUL &
-\focus{Đối chiếu code.} Thiết bị nhận tối đa 1024 byte nội dung mỗi
-request, chưa tính hai byte kết thúc. Frame vượt giới hạn hoặc có byte NUL
-trong nội dung làm thiết bị đóng TCP, không trả mã lỗi ứng dụng.\\
-Đóng app hoặc đổi màn hình &
-Khi thoát app, client đóng các socket. Khi quay về màn hình chính, client
-có thể giữ socket của thiết bị để dùng lại. Việc đóng TCP kết thúc phiên
-trên socket đó và token đã lưu vẫn dùng được khi còn hợp lệ.\\
+Gửi \texttt{DISCO}, rồi \texttt{VER\textbackslash r}, rồi \texttt{\textbackslash n}. &
+Một response \wire{200 DEVICE ...} sau khi đủ frame.\\
+Gửi \texttt{DISCOVER\textbackslash r\textbackslash nINFO\textbackslash r\textbackslash n} trên socket mới. &
+Hai response theo thứ tự: \wire{200 DEVICE ...}, rồi \eAuth.\\
+Gửi frame có nội dung vượt 1024 byte hoặc chứa byte NUL. &
+Thiết bị đóng socket, không gửi response. Giới hạn
+1024 byte chưa tính dấu kết thúc.\\
 \bottomrule
 \end{tabularx}\par}
 
-\textbf{Ký hiệu.} Trường trong dấu \wire{< >} là giá trị cần thay.
-Mã \wire{200} mở đầu response thành công. Response lỗi gồm mã số và
-tên lỗi, ví dụ \eOff. Từ khóa lệnh và giá trị chữ như \wire{ON} phân biệt
-hoa thường. Mọi mốc \wire{*_ms} trong token và lịch là Unix mili giây.
-
-\textbf{Phạm vi.} Danh sách lệnh ở các mục 2--5 cũng là danh sách request
-thiết bị nhận diện. Quét dùng TCP, còn đóng phiên dùng thao tác đóng socket.
-Thiết bị trả \eUnknown{} nếu client gửi \wire{PING}, \wire{DISCONNECT}
-hoặc \wire{LOGS}.
-
-{\footnotesize\textbf{Nguồn trong repo.} \wire{docs/GIAO_THUC_KET_NOI_TRUC_TIEP.md},
-\wire{src/common/frame.c}, \wire{src/device/protocol.c}, \wire{src/device/device.c},
-\wire{src/device/timers.c}, \wire{src/device/pgstore.c},
-\wire{src/client/discovery.c}, \wire{src/client/device_menu.c}.}
-
-\section{Quét và xác thực thiết bị}
-
-{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.32\linewidth}Y@{}}
+\subsection{Phản hồi lỗi}
+{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.36\linewidth}Y@{}}
 \toprule
-\textbf{Request và điều kiện} & \textbf{Thành công và các nhánh lỗi}\\
+\textbf{Response} & \textbf{Điều kiện kiểm thử}\\
 \midrule
-\wire{DISCOVER}\par
-Mọi thiết bị. Chỉ cần TCP đã mở, kể cả khi chưa xác thực. &
-\wire{200 DEVICE <device_id> <type> <name>}.\par
-\eSyntax{} nếu gửi thêm trường, ví dụ \wire{DISCOVER EXTRA}.
-\eStore{} nếu không dựng được phản hồi cần trả.\\
+\eUnknown & Tên lệnh sai hoặc thiết bị không hỗ trợ, ví dụ \wire{POWE ON}
+hoặc \wire{SPEED 2} gửi cho đèn.\\
+\eSyntax & Frame rỗng, hoặc lệnh nhận diện được nhưng sai số trường,
+ví dụ \wire{POWER} và \wire{POWER ON EXTRA}.\\
+\eAuth & Phiên chưa xác thực, mất hiệu lực hoặc đăng nhập sai.\\
+\ePass & Mật khẩu cũ sai trong \wire{CHANGE_PASSWORD} khi phiên hợp lệ.\\
+\eTimer & ID hợp lệ nhưng lịch không còn chờ hoặc không tồn tại.\\
+\eOff & Chỉnh tốc độ, chế độ hoặc nhiệt độ khi thiết bị đang tắt.\\
+\eLimit & Gửi \wire{TIMER_ADD} hợp lệ khi đã có 32 lịch chờ.\\
+\eValue & Đủ trường nhưng có giá trị sai, ví dụ \wire{POWER ONN}
+trong phiên hợp lệ.\\
+\eStore & Lỗi đọc hoặc lưu dữ liệu, ví dụ khi truy vấn thống kê thất bại.\\
+\bottomrule
+\end{tabularx}\par}
+
+\textbf{Thứ tự kiểm tra.} Frame rỗng, tên lệnh và loại thiết bị, số trường,
+quyền trên phiên, giá trị tham số, rồi điều kiện thực hiện. Ví dụ
+\wire{POWER ONN} trên socket chưa xác thực trả \eAuth.
+
+\clearpage
+\section{Quét, xác thực và đổi mật khẩu}
+
+{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.34\linewidth}Y@{}}
+\toprule
+\textbf{Request} & \textbf{Điều kiện và response thành công}\\
+\midrule
+\wire{DISCOVER} &
+Chỉ cần TCP đã mở. Trả \wire{200 DEVICE <device_id> <type> <name>}.
+Ví dụ \texttt{200 DEVICE fan-01 FAN HomeSim\%20Fan}.\\
 \addlinespace
 \wire{CONNECT_PASS}\par
-\wire{<app_id> <password>}\par
-Mọi thiết bị. App ID là UUID v4. Mật khẩu gồm 8--64 ký tự ASCII in được,
-không chứa khoảng trắng. &
-\wire{200 TOKEN <token> <expires_at_ms>}.\par
-Tiếp theo là dòng \wire{INFO <device_id> <type> <name>}, các dòng
-\wire{CAP} và \wire{STATE} như mục 3. Toàn bộ nằm trong một response.\par
-\eSyntax{} nếu sai số trường. \eValue{} nếu UUID hoặc mật khẩu sai
-định dạng. \eAuth{} nếu mật khẩu đúng định dạng nhưng sai.
-\eStore{} nếu cấp hoặc lưu token thất bại, hay không dựng được phản hồi.\\
+\wire{<app_id> <password>} &
+Mật khẩu đúng. Trả \wire{200 TOKEN <token> <expires_at_ms>},
+sau đó là các dòng \wire{INFO}, \wire{CAP} và \wire{STATE} như mục 3.
+Dòng \wire{INFO} trong response này bắt đầu bằng \wire{INFO}.\\
 \addlinespace
 \wire{CONNECT_TOKEN}\par
-\wire{<app_id> <token>}\par
-Mọi thiết bị. Token gồm 64 ký tự hex thường. &
-\wire{200 INFO <device_id> <type> <name>} và các dòng \wire{CAP},
-\wire{STATE}. Client dùng lại token và hạn đã lưu.\par
-\eSyntax{} nếu sai số trường. \eValue{} nếu sai định dạng UUID hoặc token.
-\eAuth{} nếu token sai, hết hạn, đã bị thu hồi hoặc thuộc app khác.
-\eStore{} nếu không xóa được bản ghi hết hạn hoặc không dựng được phản hồi.\\
-\bottomrule
-\end{tabularx}\par}
-
-\subsection{Quét thấy, quét hụt và đổi IP}
-Client thử các địa chỉ từ \wire{.1} đến \wire{.254} của mạng IPv4 \wire{/24}
-ở cùng cổng. Khi TCP mở được, client gửi \wire{DISCOVER}, kiểm tra
-response rồi đóng socket quét. IP từ chối kết nối, hết thời gian chờ,
-trả lỗi hoặc gửi response nhận diện sai định dạng đều bị bỏ qua. Khi mở
-socket điều khiển, client gửi lại \wire{DISCOVER} để đối chiếu ID và loại
-thiết bị trước khi gửi thông tin xác thực. Nếu địa chỉ đã đổi hoặc ID không
-khớp, client đóng socket đó và người dùng có thể quét lại.
-CLI dùng mốc chờ kết nối 180 ms lúc quét từng IP và 5000 ms lúc mở
-socket điều khiển.
-
-\subsection{Token còn hạn, hết hạn hoặc bị thay thế}
-Đăng nhập bằng mật khẩu tạo token có hạn 24 giờ và thay token trước đó
-của cùng cặp thiết bị và app. App khác có bản ghi riêng. Khi đăng nhập lại
-bằng token trên socket mới, server tạo trạng thái xác thực cho socket đó.
-Các request cần quyền về sau dùng phiên trên socket, nên cú pháp của chúng
-chỉ có các trường được liệt kê trong bảng.
-
-Trước mỗi request cần quyền, thiết bị đối chiếu app ID, hash token và hạn
-dùng. Điều kiện còn hạn là thời gian thiết bị sớm hơn hạn lưu. Khi bản ghi
-khớp nhưng đã hết hạn, thiết bị xóa bản ghi lúc kiểm tra. Nhận \eAuth{},
-client bỏ token đã lưu cho thiết bị và yêu cầu nhập lại mật khẩu. Khi
-\wire{CONNECT_PASS} trả \wire{200 TOKEN}, client lưu token mới và hạn mới.
-
-\section{Xem thông tin và điều khiển}
-
-{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.30\linewidth}Y@{}}
-\toprule
-\textbf{Request và điều kiện} & \textbf{Thành công và các nhánh lỗi}\\
-\midrule
-\wire{INFO}\par
-Mọi thiết bị, cần phiên hợp lệ. &
-\wire{200 INFO <device_id> <type> <name>}, tiếp theo là các dòng
-\wire{CAP} và \wire{STATE} như ví dụ bên dưới. Thừa trường trả
-\eSyntax. Chưa xác thực hoặc token mất hiệu lực trả \eAuth.
-Lỗi nội bộ khi dọn token hoặc dựng response trả \eStore.\\
+\wire{<app_id> <token>} &
+Token còn hạn của đúng app và đúng thiết bị.
+Trả nguyên mẫu response của \wire{INFO}, bắt đầu bằng \wire{200 INFO}.
+Token và hạn dùng giữ nguyên.\\
 \addlinespace
-\wire{POWER <ON/OFF>}\par
-Mọi thiết bị, cần phiên hợp lệ. &
-\wire{200 POWER <ON/OFF>}. Ví dụ \wire{POWER ONN} trả \eValue.\\
-\wire{SPEED <speed>}\par
-Quạt đang bật, tốc độ 1--3. &
-\wire{200 SPEED <speed>}. Ví dụ \wire{SPEED abc} hoặc \wire{SPEED 5}
-trả \eValue.\\
-\wire{MODE <mode>}\par
-Điều hòa đang bật. &
-\wire{200 MODE <mode>}. Chấp nhận \wire{COOL}, \wire{HEAT}, \wire{DRY}.
-Ví dụ \wire{MODE AUTO} trả \eValue.\\
-\wire{TEMPERATURE <temperature>}\par
-Điều hòa đang bật. &
-\wire{200 TEMP <temperature>}. Giá trị là số nguyên từ 18 đến 30.
-Ví dụ \wire{TEMPERATURE 24.5} hoặc \wire{TEMPERATURE 31} trả \eValue.\\
+\wire{CHANGE_PASSWORD}\par
+\wire{<old_password> <new_password>} &
+Phiên hợp lệ, mật khẩu cũ đúng và mật khẩu mới khác mật khẩu cũ.
+Trả \wire{200 PASSWORD_CHANGED}.\\
 \bottomrule
 \end{tabularx}\par}
 
-Cả bốn lệnh điều khiển trả \eSyntax{} nếu sai số trường, \eAuth{} nếu
-phiên chưa xác thực hoặc token mất hiệu lực, và \eStore{} nếu lưu thay đổi
-thất bại hoặc gặp lỗi nội bộ khi xử lý. Gửi lệnh riêng của loại thiết bị khác
-trả \eUnknown, ví dụ gửi \wire{SPEED 2} cho đèn. Với \wire{SPEED},
-\wire{MODE} và \wire{TEMPERATURE}, nếu tham số hợp lệ nhưng máy đang tắt thì
-trả \eOff. Client có thể cho người dùng bật thiết bị rồi gửi lại lệnh.
+Client quét mạng IPv4 \wire{/24} bằng cách thử TCP ở các địa chỉ
+\wire{.1} đến \wire{.254} trên cùng cổng rồi gửi \wire{DISCOVER}
+khi TCP mở thành công.
 
-Nếu giá trị yêu cầu đang được áp dụng và thao tác được phép, thiết bị vẫn
-trả \wire{200} cùng giá trị đó, bỏ qua bước lưu và log thay đổi.
-Nếu có thay đổi thật, phản hồi thành công được dựng sau khi thiết bị lưu
-thay đổi. Một app khác hoặc lịch hẹn có thể đổi trạng thái tiếp sau đó.
+\textbf{Giá trị hợp lệ.} \wire{app_id} là UUID v4. Mật khẩu gồm
+8--64 ký tự ASCII in được, không có khoảng trắng. Token có 64 ký tự hex
+thường, hạn 24 giờ kể từ lúc cấp. Các lệnh cần quyền dùng phiên đã xác thực
+trên chính socket đó. Thiết bị kiểm tra lại hiệu lực token ở mỗi lệnh cần quyền.
 
-\subsection{Ví dụ đầy đủ của INFO}
+\subsection{Các ca xác thực cần đối chiếu}
+{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.58\linewidth}Y@{}}
+\toprule
+\textbf{Điều kiện và thao tác} & \textbf{Kết quả mong đợi}\\
+\midrule
+Đăng nhập sai mật khẩu nhưng đúng định dạng. & \eAuth\\
+Gửi app ID, mật khẩu hoặc token sai định dạng. & \eValue\\
+Dùng token sai, hết hạn, bị thu hồi hoặc gắn với app/thiết bị khác. & \eAuth\\
+Mở socket mới, gửi \wire{INFO} trước khi xác thực. &
+\eAuth. Gửi \wire{CONNECT_TOKEN} hợp lệ thì \wire{INFO} sau đó trả \wire{200}.\\
+Gửi \wire{CONNECT_PASS} lần nữa với cùng app và thiết bị. &
+Cấp token mới. Token cũ bị từ chối với \eAuth.\\
+Đổi mật khẩu với mật khẩu cũ sai nhưng đúng định dạng. &
+\ePass; phiên vẫn dùng được.\\
+Đổi sang cùng mật khẩu sau khi xác minh mật khẩu cũ đúng. & \eValue\\
+Đổi mật khẩu thành công, rồi gửi lệnh cần quyền từ phiên hiện tại
+hoặc phiên app khác trên cùng thiết bị. &
+\eAuth. Token cũ của thiết bị bị thu hồi; mật khẩu mới đăng nhập được.\\
+\bottomrule
+\end{tabularx}\par}
+
+\clearpage
+\section{Thông tin và điều khiển}
+
+\subsection{Đọc thông tin thiết bị}
+Gửi \wire{INFO} trên phiên hợp lệ, kể cả khi thiết bị tắt.
+Response gồm các dòng theo thứ tự dưới đây. Tên thiết bị được mã hóa
+phần trăm, ví dụ khoảng trắng thành \texttt{\%20}.
+
+{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.27\linewidth}Y@{}}
+\toprule
+\textbf{Thiết bị} & \textbf{Dòng trong response}\\
+\midrule
+Tất cả, dòng đầu &
+\wire{200 INFO <device_id> <type> <name>}.
+\wire{type} là \wire{LAMP}, \wire{FAN} hoặc \wire{AIR_CONDITIONER}.\\
+Tất cả &
+\wire{CAP POWER <max_w>} là công suất tối đa, đơn vị W.\\
+Quạt &
+\wire{CAP SPEED 1 <w1> 2 <w2> 3 <w3>} cho công suất từng tốc độ.\\
+Điều hòa &
+\wire{CAP MODE COOL <w_cool> HEAT <w_heat> DRY <w_dry>}\par
+\wire{CAP TEMP 18 30}\\
+Tất cả, dòng cuối &
+\wire{STATE <ON/OFF> <speed/NA> <mode/NA> <temp/NA> <power_w>}.
+Dùng \wire{NA} cho trường không áp dụng. \wire{power_w} bằng \wire{0}
+khi thiết bị tắt.\\
+\bottomrule
+\end{tabularx}\par}
+
+Ví dụ quạt đang bật ở tốc độ 2:
 \begin{verbatim}
 200 INFO fan-01 FAN HomeSim%20Fan
 CAP POWER 60
 CAP SPEED 1 20 2 40 3 60
 STATE ON 2 NA NA 40
 \end{verbatim}
-\wire{LAMP}, \wire{FAN} và \wire{AIR_CONDITIONER} là ba giá trị của
-\wire{type}. \wire{name} là tên gốc của thiết bị, với ký tự như khoảng trắng
-được mã hóa \texttt{\%20}. \wire{CAP POWER} cho biết công suất tối đa (W).
-Quạt công bố tốc độ và công suất từng mức. Điều hòa công bố
-\wire{CAP MODE COOL <w_cool> HEAT <w_heat> DRY <w_dry>} và
-\wire{CAP TEMP 18 30}.
 
-\wire{STATE <ON/OFF> <speed/NA> <mode/NA> <temp/NA> <power_w>} cho biết
-trạng thái thực tế và thông số đã đặt. Trường không áp dụng là \wire{NA}.
-Khi tắt, \wire{power_w} bằng \wire{0}, còn tốc độ, chế độ hoặc nhiệt độ
-đã đặt vẫn có thể xuất hiện. Mọi loại thiết bị xem được \wire{INFO} khi tắt.
-
-\section{Thống kê và đổi mật khẩu}
-
-\subsection{Thống kê theo ngày, tháng hoặc năm}
-Mọi thiết bị hỗ trợ ba request dưới đây khi phiên hợp lệ, kể cả lúc
-đang tắt. Phản hồi chung là \wire{200 STATS <on_time_ms> <energy_wh>}.
-Client dùng kỳ đã chọn để gắn nhãn kết quả trên màn hình.
-
-{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.39\linewidth}Y@{}}
+\subsection{Điều khiển}
+{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.29\linewidth}Y Y@{}}
 \toprule
-\textbf{Request} & \textbf{Tình huống cần kiểm tra}\\
+\textbf{Request} & \textbf{Điều kiện} & \textbf{Response thành công}\\
 \midrule
-\wire{STATS DAY <YYYY-MM-DD>} &
-Ngày có thật trong lịch, kể cả ngày nhuận. \wire{STATS DAY 2025-02-29}
-trả \eValue. \wire{STATS DAY 2024-02-29} hợp lệ.\\
-\wire{STATS MONTH <YYYY-MM>} &
-Tháng từ 01 đến 12. \wire{STATS MONTH 2026-13} và
-\wire{STATS MONTH 2026-1} trả \eValue.\\
-\wire{STATS YEAR <YYYY>} &
-Năm nằm trong khoảng 1970--9999 và kỳ đã bắt đầu.
-\wire{STATS YEAR 1969} và \wire{STATS YEAR 9999} lần lượt minh họa lỗi
-ngoài phạm vi và kỳ tương lai tại thời điểm lập tài liệu. Cả hai trả \eValue.\\
+\wire{POWER <ON/OFF>} & Mọi thiết bị. & \wire{200 POWER <ON/OFF>}\\
+\wire{SPEED <speed>} & Quạt đang bật, tốc độ 1--3. & \wire{200 SPEED <speed>}\\
+\wire{MODE <mode>} & Điều hòa đang bật, nhận \wire{COOL}, \wire{HEAT}, \wire{DRY}. &
+\wire{200 MODE <mode>}\\
+\wire{TEMPERATURE} \wire{<temperature>} &
+Điều hòa đang bật, số nguyên 18--30\,°C. & \wire{200 TEMP <temperature>}\\
 \bottomrule
 \end{tabularx}\par}
 
-\textbf{Các lỗi chung.} Thiếu hoặc thừa trường trả \eSyntax.
-Ví dụ \wire{STATS DAY} thiếu ngày. Gửi đủ trường nhưng sai loại kỳ, như
-\wire{STATS SADFSDF 2026}, trả \eValue. Sai định dạng hoặc kỳ chưa bắt đầu
-cũng trả \eValue. Phiên không hợp lệ trả \eAuth. Lỗi đọc thống kê,
-chẳng hạn truy vấn PostgreSQL thất bại, trả \eStore.
+Tất cả cần phiên hợp lệ. Gửi lại giá trị đang áp dụng vẫn trả \wire{200}
+nếu lệnh được phép. Sau lệnh thành công, gọi \wire{INFO} để kiểm tra
+\wire{STATE}. Ví dụ với quạt đã xác thực nhưng đang tắt, \wire{SPEED 2}
+trả \eOff{} và \wire{SPEED 99} trả \eValue.
 
-\textbf{Đọc kết quả.} Thiết bị chốt ranh giới ngày, tháng và năm theo UTC+07.
-Kỳ hiện tại hợp lệ và kết quả tính đến lúc truy vấn. Kỳ không có thời
-gian hoạt động trả \wire{200 STATS 0 0.000}. Ví dụ \wire{200 STATS 3600000 40.000}
-biểu thị một giờ bật và 40 Wh ước lượng. Kết quả tính cả phần thời gian của
-trạng thái đang chạy tính đến lúc tra cứu.
+\clearpage
+\section{Thống kê và hẹn giờ}
 
-\subsection{Đổi mật khẩu của một thiết bị}
-Request \wire{CHANGE_PASSWORD <old_password> <new_password>} cần phiên
-hợp lệ trên thiết bị cần đổi. Thiết bị trả \wire{200 PASSWORD_CHANGED} khi
-đã lưu mật khẩu mới. Mật khẩu mới dùng chung cho các app của thiết bị đó.
-Thiết bị xóa mọi token của mình, chuyển phiên vừa đổi về chưa xác thực và
-giữ TCP. Các socket khác bị từ chối ở request cần quyền tiếp theo. Token
-của các thiết bị khác tiếp tục theo hạn riêng.
-
-{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.55\linewidth}Y@{}}
+\subsection{Thống kê}
+{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.41\linewidth}Y@{}}
 \toprule
-\textbf{Tình huống} & \textbf{Response}\\
+\textbf{Request} & \textbf{Kiểm tra giá trị}\\
 \midrule
-Số trường sai. & \eSyntax\\
-Chưa xác thực hoặc token mất hiệu lực. & \eAuth\\
-Một trong hai mật khẩu sai định dạng. & \eValue\\
-Cả hai đúng định dạng nhưng mật khẩu cũ sai. Thiết bị giữ phiên. & \ePass\\
-Mật khẩu cũ đúng và mật khẩu mới trùng mật khẩu cũ. & \eValue\\
-Lỗi lưu mật khẩu hoặc thu hồi token, hoặc lỗi nội bộ khi xử lý. & \eStore\\
+\wire{STATS DAY <YYYY-MM-DD>} & Ngày có thật; ví dụ \wire{2025-02-29} sai.\\
+\wire{STATS MONTH <YYYY-MM>} & Đúng hai chữ số tháng, từ 01 đến 12.\\
+\wire{STATS YEAR <YYYY>} & Năm trong khoảng 1970--9999.\\
 \bottomrule
 \end{tabularx}\par}
 
-Khi thành công, client bỏ token đã lưu và xác thực lại bằng mật khẩu mới.
-Nếu mất response sau khi gửi lệnh đổi, xem cách xác minh tại mục 6.
+Cả ba dùng được cho mọi thiết bị có phiên hợp lệ. Response
+\wire{200 STATS <on_time_ms> <energy_wh>} trả thời gian bật bằng mili giây
+và điện năng ước lượng bằng Wh với ba chữ số thập phân. Kỳ được tính theo
+UTC+07. Kỳ hiện tại tính đến lúc truy vấn. Kỳ không có hoạt động trả
+\wire{200 STATS 0 0.000}. Kỳ tương lai, kiểu kỳ sai (ví dụ
+\wire{STATS SADFSDF 2026}) hoặc ngày tháng sai trả \eValue.
 
-\section{Lịch hẹn bật hoặc tắt}
-
-Mọi loại thiết bị hỗ trợ các lệnh lịch dưới đây, kể cả khi đang tắt.
-Cả ba cần phiên hợp lệ. Sai số trường trả \eSyntax. Phiên không hợp lệ
-trả \eAuth. Lỗi đọc hoặc lưu dữ liệu cần thiết, dọn token hay dựng
-response trả \eStore.
+\subsection{Hẹn giờ}
+Mọi thiết bị hỗ trợ các request dưới đây khi phiên hợp lệ, kể cả lúc tắt.
+ID lịch là UUID v4 do thiết bị sinh. \wire{delay_s} tính từ lúc nhận
+request, đơn vị giây. Mỗi bản ghi lịch có dạng
+\wire{TIMER <timer_id> <ON/OFF> <execute_at_ms> <status> <creator_app_id>}.
 
 {\small\noindent\begin{tabularx}{\linewidth}{@{}L{.32\linewidth}Y@{}}
 \toprule
-\textbf{Request} & \textbf{Phản hồi và trường hợp biên}\\
+\textbf{Request} & \textbf{Response thành công và ca đặc thù}\\
 \midrule
 \wire{TIMERS} &
-\wire{200 COUNT <N>}, tiếp theo là \wire{N} dòng lịch \wire{PENDING}
-như ví dụ bên dưới. Danh sách rỗng trả \wire{200 COUNT 0}.\\
+\wire{200 COUNT <N>}, rồi \wire{N} dòng \wire{TIMER} có
+\wire{status = PENDING}. Danh sách rỗng trả \wire{200 COUNT 0}.\\
 \addlinespace
-\wire{TIMER_ADD <action> <delay_s>}\par
-\wire{action} là \wire{ON} hoặc \wire{OFF}. &
-\wire{200 TIMER <timer_id> <ON/OFF> <execute_at_ms>} \wire{PENDING <creator_app_id>}.\par
-Thiết bị sinh ID, đặt thời điểm chạy theo thời gian thiết bị cộng số giây
-chờ và lưu lịch. \wire{delay_s} từ 1 đến 4294967295. Ví dụ
-\wire{TIMER_ADD ON 0}, \wire{TIMER_ADD ON 4294967296} và
-\wire{TIMER_ADD START 60} trả \eValue. Lịch thứ 33 khi đã đủ
-32 lịch chờ trả \eLimit.\\
+\wire{TIMER_ADD <action> <delay_s>} &
+\wire{200} và bản ghi \wire{TIMER} trên cùng dòng, với \wire{status = PENDING}.\par
+Chấp nhận \wire{ON}/\wire{OFF} và 1--4294967295 giây. Giá trị sai
+trả \eValue. Đã đủ 32 lịch chờ trả \eLimit.\\
 \addlinespace
-\wire{TIMER_CANCEL <timer_id>}\par
-Lấy ID từ danh sách hoặc response khi thêm. &
-\wire{200 TIMER <timer_id> <ON/OFF> <execute_at_ms>} \wire{CANCELLED <creator_app_id>}.\par
-Thiết bị ghi log và xóa lịch chờ. ID sai định dạng UUID v4 trả \eValue.
-ID hợp lệ nhưng lịch đã chạy, đã bị hủy, bị bỏ lỡ hoặc chưa từng tồn tại
-trả \eTimer. Sau lỗi này, client gọi \wire{TIMERS} để tải lại.\\
+\wire{TIMER_CANCEL <timer_id>} &
+\wire{200} và bản ghi \wire{TIMER} trên cùng dòng, với \wire{status = CANCELLED}.\par
+ID sai định dạng trả \eValue. ID hợp lệ nhưng lịch đã chạy, đã hủy hoặc
+không tồn tại trả \eTimer.\\
 \bottomrule
 \end{tabularx}\par}
 
-\subsection{Ví dụ response của TIMERS}
-\begingroup
-\fontsize{8.8}{11}\selectfont
-\begin{verbatim}
-200 COUNT 1
-TIMER 11111111-1111-4111-8111-111111111111 OFF 1797415260000 PENDING 22222222-2222-4222-8222-222222222222
-\end{verbatim}
-\endgroup
-Mỗi dòng có dạng \wire{TIMER <timer_id> <ON/OFF> <execute_at_ms>}
-\wire{PENDING <creator_app_id>}. Dòng \wire{200 COUNT 1} và dòng \wire{TIMER}
-cách nhau bằng \texttt{\textbackslash n}.
-
-\subsection{Lịch đến hạn, tranh chấp và khởi động lại}
-\focus{Đối chiếu code.} Sau khi lưu lịch, luồng hẹn giờ trên thiết bị tự
-thực thi dù client đã thoát. Khi đến hạn, thiết bị lưu trạng thái đích,
-ghi \wire{TIMER_EXECUTED} và xóa lịch trong cùng giao dịch, kể cả khi trạng
-thái nguồn đã đúng yêu cầu. Nếu lưu thất bại, bản trong RAM vẫn chờ và luồng
-thử lại khoảng một giây sau, hoặc sớm hơn nếu được đánh thức. Client xem
-kết quả qua \wire{TIMERS} và \wire{INFO}.
-
-Một app có phiên hợp lệ có thể hủy cả lịch do app khác tạo. Nếu hai app
-hủy cùng ID, lần hủy xử lý trước thành công, lần sau trả \eTimer.
-Nếu luồng hẹn giờ xử lý trước yêu cầu hủy, yêu cầu hủy cũng trả mã đó.
-Nếu hủy thành công trước, lịch đã bị xóa nên luồng hẹn giờ bỏ qua.
-
-Khi tiến trình thiết bị khởi động lại, code hiện tại lấy các lịch có mốc hẹn
-nhỏ hơn thời điểm nạp dữ liệu, ghi \wire{TIMER_MISSED} và xóa chúng.
-Lịch chưa đến hạn vẫn chờ. Hành vi này liên quan tới tiến trình thiết bị
-bị dừng, còn mất kết nối client vẫn cho phép lịch chạy.
-
-\section{Các mã lỗi và thứ tự xử lý}
-
-{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.39\linewidth}Y@{}}
-\toprule
-\textbf{Response chính xác} & \textbf{Hành động phía client}\\
-\midrule
-\eUnknown & Kiểm tra tên lệnh và các dòng \wire{CAP} của thiết bị.\\
-\eSyntax & Kiểm tra số trường, báo lỗi cú pháp và dừng thao tác.\\
-\eAuth & Bỏ token của thiết bị và mở luồng nhập lại mật khẩu.\\
-\ePass & Giữ phiên và cho nhập lại mật khẩu cũ khi đổi mật khẩu.\\
-\eTimer & Tải lại danh sách \wire{TIMERS}.\\
-\eOff & Giữ phiên, báo thiết bị tắt và cho phép bật trước.\\
-\eLimit & Hiện danh sách lịch chờ và cho người dùng chọn lịch để hủy.\\
-\eValue & Giữ phiên, cho sửa giá trị và gửi lại nếu người dùng muốn.\\
-\eStore & Kiểm tra trạng thái hoặc kết quả thao tác ghi trước khi thử lại.\\
-\bottomrule
-\end{tabularx}\par}
-
-\subsection{Khi request mắc nhiều lỗi cùng lúc}
-\focus{Đối chiếu code.} Thiết bị kiểm tra lần lượt: frame rỗng hoặc chỉ có
-dấu cách/tab/LF, tên lệnh theo thiết bị, số trường, quyền của phiên với
-lệnh cần quyền, giá trị tham số, rồi điều kiện trạng thái hoặc lịch.
-Với \wire{CHANGE_PASSWORD}, thiết bị kiểm tra định dạng hai mật khẩu trước,
-xác minh mật khẩu cũ rồi mới kiểm tra trùng mật khẩu mới.
-
-{\small\noindent\begin{tabularx}{\linewidth}{@{}L{.55\linewidth}Y@{}}
-\toprule
-\textbf{Request hoặc tình huống} & \textbf{Kết quả đầu tiên}\\
-\midrule
-Frame rỗng, hoặc \wire{POWER ON EXTRA} & \eSyntax\\
-\wire{POWE ON}, hoặc \wire{SPEED 2} gửi cho đèn & \eUnknown\\
-\wire{POWER ONN} khi chưa xác thực & \eAuth\\
-\wire{POWER ONN} khi đã xác thực & \eValue\\
-Quạt tắt, đã xác thực, gửi \wire{SPEED 99} & \eValue\\
-Quạt tắt, đã xác thực, gửi \wire{SPEED 2} & \eOff\\
-\bottomrule
-\end{tabularx}\par}
-
-\subsection{Các tình huống bổ sung từ mã nguồn}
-\textbf{Mất response hoặc kết quả lưu chưa rõ.} Timeout hay mất TCP có
-thể xảy ra sau khi thiết bị đã lưu. Ngay cả \eStore{} cũng có thể do lỗi
-dựng response sau khi lưu thành công. Sau khi kết nối và xác thực lại,
-dùng \wire{INFO} để đối chiếu lệnh điều khiển. Với \wire{TIMER_ADD}, gọi
-\wire{TIMERS} trước khi thử lại. Nếu lịch đã chạy hoặc có các lịch giống
-nhau thì danh sách hiện tại có thể không xác nhận được lần tạo trước.
-Với \wire{CHANGE_PASSWORD}, thử đăng nhập bằng mật khẩu mới trước khi
-quyết định gửi lại lệnh đổi.
-
-\textbf{Dữ liệu trong RAM và PostgreSQL.}
-\wire{DISCOVER}, \wire{INFO} và \wire{TIMERS} dựng dữ liệu từ cấu hình hoặc
-trạng thái trong RAM. \wire{STATS} truy vấn PostgreSQL. Các thao tác có
-thay đổi dùng giao dịch và cập nhật bản RAM sau khi lưu thành công.
+\textbf{Kiểm tra thực thi.} Tạo lịch \wire{OFF} cho thiết bị đang bật,
+đóng socket và đợi qua mốc hẹn. Kết nối lại, xác thực, rồi kiểm tra
+\wire{INFO} trả \wire{STATE OFF ...} và \wire{TIMERS} đã bỏ lịch đó.
+Nếu hủy trước hạn, lịch biến mất mà thiết bị giữ trạng thái hiện tại.
+App có phiên hợp lệ có thể hủy lịch do app khác tạo. Nếu tiến trình thiết bị
+dừng qua mốc hẹn, lịch quá hạn bị bỏ khi khởi động lại.
 
 \end{document}
