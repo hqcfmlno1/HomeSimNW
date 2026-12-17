@@ -24,8 +24,29 @@
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcommand{\wire}[1]{\texttt{#1}}
 \newlength{\tablecontentwidth}
+\newcommand{\framing}{\wire{\textbackslash{}r\textbackslash{}n}}
+\newcommand{\protocolheader}{%
+  \textbf{Request} & \textbf{Điều kiện} &
+  \textbf{Response thành công} & \textbf{Response khi sai hoặc thất bại} \\[1pt]}
+\newenvironment{protocoltable}[1][L{.210\tablecontentwidth}L{.300\tablecontentwidth}L{.230\tablecontentwidth}L{.260\tablecontentwidth}]{%
+  \fontsize{11pt}{13.3pt}\selectfont
+  \setlength{\tablecontentwidth}{\dimexpr\textwidth-6\tabcolsep\relax}%
+  \begin{longtable}{@{}#1@{}}
+  \toprule
+  \protocolheader
+  \midrule
+  \endfirsthead
+  \toprule
+  \protocolheader
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+}{\end{longtable}}
 \setlength{\LTleft}{0pt}
 \setlength{\LTright}{0pt}
+\setlength{\LTpre}{4pt}
+\setlength{\LTpost}{5pt}
 
 \begin{document}
 \pagestyle{plain}
@@ -78,147 +99,379 @@
 \hypersetup{pageanchor=true}
 \pagenumbering{arabic}
 
-% Nội dung hai bảng lấy từ GIAO_THUC_KET_NOI_TRUC_TIEP.md.
-\section{Request và response}
-{\fontsize{11pt}{13.3pt}\selectfont
-\setlength{\tablecontentwidth}{\dimexpr\textwidth-6\tabcolsep\relax}
-\begin{longtable}{@{}L{.208\tablecontentwidth}L{.155\tablecontentwidth}L{.274\tablecontentwidth}L{.363\tablecontentwidth}@{}}
-\toprule
-\textbf{Request (\wire{\textbackslash{}r\textbackslash{}n} ở cuối)} & \textbf{Điều kiện} & \textbf{Response thành công (\wire{\textbackslash{}r\textbackslash{}n} ở cuối)} & \textbf{Response khi sai hoặc thất bại} \\
-\midrule
-\endfirsthead
-\toprule
-\textbf{Request (\wire{\textbackslash{}r\textbackslash{}n} ở cuối)} & \textbf{Điều kiện} & \textbf{Response thành công (\wire{\textbackslash{}r\textbackslash{}n} ở cuối)} & \textbf{Response khi sai hoặc thất bại} \\
-\midrule
-\endhead
-\bottomrule
-\endfoot
+% Các ca kiểm thử được nhóm theo chức năng từ bảng giao thức Markdown.
+\section{Quét thiết bị và xác thực}
+
+Client mở TCP trực tiếp tới thiết bị. Các request và response trong bảng kết thúc bằng \framing{}. Response nhiều dòng dùng \wire{\textbackslash{}n} giữa các dòng. Thay các trường \wire{<...>} bằng dữ liệu kiểm thử.
+
+\begin{protocoltable}
+
 \wire{DISCOVER} &
-Mọi thiết bị, TCP đã mở &
+TCP đã mở, có thể chưa xác thực. &
 \wire{200 DEVICE <device\_id> <type> <name>} &
-\wire{400 INVALID\_SYNTAX} nếu thừa tham số, ví dụ \wire{DISCOVER EXTRA}. \wire{500 STORAGE\_FAILED} nếu thiết bị không lấy được thông tin cần trả. \\
-\addlinespace[4pt]
+— \\
+\addlinespace[2pt]
+\wire{DISCOVER EXTRA} &
+TCP đã mở, request có tham số thừa. &
+— &
+\wire{400 INVALID\_SYNTAX} \\
+\midrule
 \wire{CONNECT\_PASS <app\_id> <password>} &
-Mọi thiết bị, TCP đã mở. \wire{app\_id} là UUID; mật khẩu 8–64 ký tự ASCII in được, không chứa khoảng trắng. &
-\wire{200 TOKEN <token> <expires\_at\_ms>\textbackslash{}n} rồi dữ liệu của \wire{INFO} từ \wire{INFO} trở đi. Thiết bị tạo token mới cho cặp thiết bị và app. &
-\wire{400 INVALID\_SYNTAX} nếu thiếu hoặc thừa tham số. \wire{422 INVALID\_VALUE} nếu sai định dạng \wire{app\_id} hoặc mật khẩu. \wire{401 UNAUTHORIZED} nếu mật khẩu sai. \wire{500 STORAGE\_FAILED} nếu không lưu được token. \\
-\addlinespace[4pt]
+UUID v4 hợp lệ, mật khẩu đúng. &
+\wire{200 TOKEN <token> <expires\_at\_ms>} rồi các dòng \wire{INFO}, \wire{CAP}, \wire{STATE} như mục 2. Dòng \wire{INFO} không lặp mã \wire{200}. &
+— \\
+\addlinespace[2pt]
+\wire{CONNECT\_PASS <app\_id> <password>} &
+Mật khẩu đúng định dạng nhưng sai. &
+— &
+\wire{401 UNAUTHORIZED} \\
+\addlinespace[2pt]
+\wire{CONNECT\_PASS bad <password>} &
+App ID sai định dạng; hoặc dùng UUID hợp lệ với mật khẩu ngắn hơn 8, dài hơn 64 ký tự hay có ký tự ngoài ASCII in được. &
+— &
+\wire{422 INVALID\_VALUE} \\
+\addlinespace[2pt]
+\wire{CONNECT\_PASS <app\_id>} &
+Thiếu mật khẩu; cũng thử thêm một trường thừa. &
+— &
+\wire{400 INVALID\_SYNTAX} \\
+\midrule
 \wire{CONNECT\_TOKEN <app\_id> <token>} &
-Mọi thiết bị, TCP đã mở. Token là 64 ký tự hex thường. &
-Giống response \wire{INFO}. Tiếp tục dùng token và hạn đã lưu. &
-\wire{400 INVALID\_SYNTAX} nếu thiếu hoặc thừa tham số. \wire{422 INVALID\_VALUE} nếu sai định dạng \wire{app\_id} hoặc token. \wire{401 UNAUTHORIZED} nếu token sai, hết hạn, đã thu hồi hoặc thuộc app khác. \wire{500 STORAGE\_FAILED} nếu không kiểm tra hoặc xóa được bản ghi hết hạn. \\
-\addlinespace[4pt]
-\wire{INFO} &
-Mọi thiết bị, phiên đã xác thực &
-\wire{200 INFO <device\_id> <type> <name>\textbackslash{}n<CAP>\textbackslash{}nSTATE <ON/OFF> <speed/NA> <mode/NA> <temp/NA> <power\_w>}. \wire{CAP} cho biết chức năng và mức điều chỉnh được hỗ trợ. Mọi thiết bị có \wire{CAP POWER <max\_w>}. Quạt thêm \wire{CAP SPEED 1 <w1> 2 <w2> 3 <w3>}. Điều hòa thêm \wire{CAP MODE COOL <w\_cool> HEAT <w\_heat> DRY <w\_dry>} và \wire{CAP TEMP 18 30}. Các dòng \wire{CAP} cách nhau bằng \wire{\textbackslash{}n}. Công suất tính bằng W. &
-\wire{400 INVALID\_SYNTAX} nếu thừa tham số. \wire{401 UNAUTHORIZED} nếu phiên chưa xác thực hoặc token không còn hợp lệ. \wire{500 STORAGE\_FAILED} nếu không đọc được dữ liệu cần thiết. \\
-\addlinespace[4pt]
-\wire{POWER <ON/OFF>} &
-Mọi thiết bị, đã xác thực &
-\wire{200 POWER <ON/OFF>}. Ví dụ đèn đã bật, nhận \wire{POWER ON} vẫn trả \wire{200 POWER ON}, không đổi trạng thái hoặc ghi log thay đổi. &
-\wire{400 INVALID\_SYNTAX} nếu thiếu hoặc thừa tham số. \wire{422 INVALID\_VALUE} nếu giá trị khác \wire{ON}/\wire{OFF}, ví dụ \wire{POWER MAYBE}. \wire{401 UNAUTHORIZED} nếu chưa xác thực hoặc token không còn hợp lệ. \wire{500 STORAGE\_FAILED} nếu không lưu được thay đổi. \\
-\addlinespace[4pt]
-\wire{SPEED <speed>} &
-Quạt đang bật, đã xác thực. Tốc độ 1–3. &
-\wire{200 SPEED <speed>}. Nếu đang ở tốc độ yêu cầu, trả thành công mà không ghi log thay đổi. &
-\wire{400 UNKNOWN\_COMMAND} nếu thiết bị không nhận diện lệnh, ví dụ gửi \wire{SPEED 2} cho đèn. \wire{400 INVALID\_SYNTAX} nếu thiếu hoặc thừa tham số. \wire{422 INVALID\_VALUE} nếu tốc độ không hợp lệ, ví dụ \wire{abc} hoặc \wire{5}. \wire{401 UNAUTHORIZED} nếu chưa xác thực hoặc token không còn hợp lệ. \wire{409 DEVICE\_OFF} nếu quạt đang tắt, ví dụ gửi \wire{SPEED 2} khi quạt \wire{OFF}. \wire{500 STORAGE\_FAILED} nếu không lưu được thay đổi. \\
-\addlinespace[4pt]
-\wire{MODE <mode>} &
-Điều hòa đang bật, đã xác thực. Chế độ \wire{COOL}, \wire{HEAT} hoặc \wire{DRY}. &
-\wire{200 MODE <mode>}. Nếu đang ở chế độ yêu cầu, trả thành công mà không ghi log thay đổi. &
-\wire{400 UNKNOWN\_COMMAND} nếu thiết bị không nhận diện lệnh, ví dụ gửi \wire{MODE COOL} cho quạt. \wire{400 INVALID\_SYNTAX} nếu thiếu hoặc thừa tham số. \wire{422 INVALID\_VALUE} nếu chế độ không hợp lệ. \wire{401 UNAUTHORIZED} nếu chưa xác thực hoặc token không còn hợp lệ. \wire{409 DEVICE\_OFF} nếu điều hòa đang tắt. \wire{500 STORAGE\_FAILED} nếu không lưu được thay đổi. \\
-\addlinespace[4pt]
-\wire{TEMPERATURE <temperature>} &
-Điều hòa đang bật, đã xác thực. Nhiệt độ 18–30°C. &
-\wire{200 TEMP <temperature>}. Nếu đã ở nhiệt độ yêu cầu, trả thành công mà không ghi log thay đổi. &
-\wire{400 UNKNOWN\_COMMAND} nếu thiết bị không nhận diện lệnh, ví dụ gửi \wire{TEMPERATURE 24} cho đèn. \wire{400 INVALID\_SYNTAX} nếu thiếu hoặc thừa tham số. \wire{422 INVALID\_VALUE} nếu nhiệt độ không phải số nguyên hoặc ngoài 18–30. \wire{401 UNAUTHORIZED} nếu chưa xác thực hoặc token không còn hợp lệ. \wire{409 DEVICE\_OFF} nếu điều hòa đang tắt. \wire{500 STORAGE\_FAILED} nếu không lưu được thay đổi. \\
-\addlinespace[4pt]
-\wire{STATS DAY <YYYY-MM-DD>} &
-Mọi thiết bị, đã xác thực &
-\wire{200 STATS <on\_time\_ms> <energy\_wh>} cho ngày được chọn. Kỳ không có hoạt động trả \wire{200 STATS 0 0.000}. &
-\wire{400 INVALID\_SYNTAX} nếu thiếu hoặc thừa tham số. \wire{422 INVALID\_VALUE} nếu sai định dạng, ngày không tồn tại hoặc thuộc tương lai. \wire{401 UNAUTHORIZED} nếu chưa xác thực hoặc token không còn hợp lệ. \wire{500 STORAGE\_FAILED} nếu không đọc được thống kê. \\
-\addlinespace[4pt]
-\wire{STATS MONTH <YYYY-MM>} &
-Mọi thiết bị, đã xác thực &
-\wire{200 STATS <on\_time\_ms> <energy\_wh>} cho tháng được chọn. Kỳ không có hoạt động trả \wire{200 STATS 0 0.000}. &
-\wire{400 INVALID\_SYNTAX} nếu thiếu hoặc thừa tham số. \wire{422 INVALID\_VALUE} nếu sai định dạng, tháng không tồn tại hoặc thuộc tương lai. \wire{401 UNAUTHORIZED} nếu chưa xác thực hoặc token không còn hợp lệ. \wire{500 STORAGE\_FAILED} nếu không đọc được thống kê. \\
-\addlinespace[4pt]
-\wire{STATS YEAR <YYYY>} &
-Mọi thiết bị, đã xác thực. Năm 1970–9999. &
-\wire{200 STATS <on\_time\_ms> <energy\_wh>} cho năm được chọn. Kỳ không có hoạt động trả \wire{200 STATS 0 0.000}. &
-\wire{400 INVALID\_SYNTAX} nếu thiếu hoặc thừa tham số. \wire{422 INVALID\_VALUE} nếu năm sai định dạng, ngoài phạm vi hoặc thuộc tương lai. \wire{401 UNAUTHORIZED} nếu chưa xác thực hoặc token không còn hợp lệ. \wire{500 STORAGE\_FAILED} nếu không đọc được thống kê. \\
-\addlinespace[4pt]
-\wire{TIMERS} &
-Mọi thiết bị, đã xác thực &
-\wire{200 COUNT <N>}, tiếp theo là \wire{N} dòng \wire{TIMER <timer\_id> <ON/OFF> <execute\_at\_ms> PENDING <creator\_app\_id>}, ngăn bằng \wire{\textbackslash{}n}. Không có lịch chờ trả \wire{200 COUNT 0}. &
-\wire{400 INVALID\_SYNTAX} nếu thừa tham số. \wire{401 UNAUTHORIZED} nếu chưa xác thực hoặc token không còn hợp lệ. \wire{500 STORAGE\_FAILED} nếu không đọc được lịch. \\
-\addlinespace[4pt]
-\wire{TIMER\_ADD <action> <delay\_s>} &
-Mọi thiết bị, đã xác thực. \wire{action} là \wire{ON} hoặc \wire{OFF}; thời gian chờ 1–4294967295 giây. &
-\wire{200 TIMER <timer\_id> <ON/OFF> <execute\_at\_ms> PENDING <creator\_app\_id>}. Thiết bị sinh ID và lưu lịch. &
-\wire{400 INVALID\_SYNTAX} nếu thiếu hoặc thừa tham số. \wire{422 INVALID\_VALUE} nếu hành động hoặc thời gian chờ không hợp lệ. \wire{401 UNAUTHORIZED} nếu chưa xác thực hoặc token không còn hợp lệ. \wire{409 TIMER\_LIMIT} nếu đã đủ 32 lịch chờ. \wire{500 STORAGE\_FAILED} nếu không lưu được lịch. Nếu mất response, client kết nối lại và gọi \wire{TIMERS} để kiểm tra trước khi quyết định tạo lại; gửi lại có thể tạo lịch trùng. \\
-\addlinespace[4pt]
-\wire{TIMER\_CANCEL <timer\_id>} &
-Mọi thiết bị, đã xác thực. Client lấy ID từ \wire{TIMERS} hoặc response khi tạo lịch. &
-\wire{200 TIMER <timer\_id> <ON/OFF> <execute\_at\_ms> CANCELLED <creator\_app\_id>}. Thiết bị ghi log và xóa lịch khỏi danh sách chờ. &
-\wire{400 INVALID\_SYNTAX} nếu thiếu hoặc thừa tham số. \wire{422 INVALID\_VALUE} nếu ID sai định dạng UUID. \wire{401 UNAUTHORIZED} nếu chưa xác thực hoặc token không còn hợp lệ. \wire{404 TIMER\_NOT\_FOUND} nếu lịch không còn chờ, ví dụ vừa chạy hoặc bị người khác hủy. \wire{500 STORAGE\_FAILED} nếu không lưu được việc hủy. \\
-\addlinespace[4pt]
-\wire{CHANGE\_PASSWORD <old\_password> <new\_password>} &
-Mọi thiết bị, đã xác thực. Mật khẩu mới phải khác mật khẩu cũ và có 8–64 ký tự ASCII in được, không chứa khoảng trắng. &
-\wire{200 PASSWORD\_CHANGED}. Thiết bị lưu mật khẩu mới và thu hồi token của tất cả app trên thiết bị. Phiên vừa đổi mật khẩu trở về chưa xác thực; client xóa token đã lưu và yêu cầu đăng nhập lại. Các phiên khác được kiểm tra token ở request cần quyền tiếp theo. &
-\wire{400 INVALID\_SYNTAX} nếu thiếu hoặc thừa tham số. \wire{422 INVALID\_VALUE} nếu mật khẩu không đúng định dạng hoặc mật khẩu mới trùng mật khẩu cũ. \wire{401 UNAUTHORIZED} nếu phiên chưa xác thực hoặc token không còn hợp lệ. \wire{403 WRONG\_PASSWORD} nếu phiên hợp lệ nhưng mật khẩu cũ sai; giữ phiên để nhập lại. \wire{500 STORAGE\_FAILED} nếu không lưu được mật khẩu mới. \\
-\end{longtable}}
+Mở TCP mới. Token còn hạn, đúng app và thiết bị. &
+Trả cùng nội dung với \wire{INFO}, bắt đầu bằng \wire{200 INFO}. Token không được cấp lại. &
+— \\
+\addlinespace[2pt]
+\wire{CONNECT\_TOKEN <app\_id> <token>} &
+Token đúng định dạng nhưng sai, hết hạn, đã thu hồi hoặc thuộc app/thiết bị khác. &
+— &
+\wire{401 UNAUTHORIZED} \\
+\addlinespace[2pt]
+\wire{CONNECT\_TOKEN <app\_id> abc} &
+Token sai định dạng, ví dụ ngắn hơn 64 ký tự hex thường. &
+— &
+\wire{422 INVALID\_VALUE} \\
+\addlinespace[2pt]
+\wire{CONNECT\_TOKEN <app\_id>} &
+Thiếu token. &
+— &
+\wire{400 INVALID\_SYNTAX} \\
+
+\end{protocoltable}
+
+Mật khẩu dùng 8--64 ký tự ASCII in được và không chứa khoảng trắng. Token có hạn 24 giờ từ lúc cấp. Đăng nhập lại bằng mật khẩu cho cùng app và thiết bị cấp token mới; token cũ trả \wire{401 UNAUTHORIZED}.
 
 \clearpage
-\section{Mã lỗi}
-{\fontsize{11pt}{13.3pt}\selectfont
-\setlength{\tablecontentwidth}{\dimexpr\textwidth-4\tabcolsep\relax}
-\begin{longtable}{@{}L{.27\tablecontentwidth}L{.375\tablecontentwidth}L{.355\tablecontentwidth}@{}}
-\toprule
-\textbf{Response lỗi (\wire{\textbackslash{}r\textbackslash{}n} ở cuối)} & \textbf{Khi nào trả} & \textbf{Client xử lý} \\
+\section{Thông tin và đổi mật khẩu}
+
+Các lệnh trong mục này cần xác thực trên chính socket đang dùng.
+
+\begin{protocoltable}[L{.205\tablecontentwidth}L{.185\tablecontentwidth}L{.360\tablecontentwidth}L{.250\tablecontentwidth}]
+
+\wire{INFO} &
+Đèn, phiên hợp lệ. &
+\wire{200 INFO <device\_id> LAMP <name>}\newline \wire{CAP POWER <max\_w>}\newline \wire{STATE <ON/OFF> NA NA NA <power\_w>} &
+— \\
+\addlinespace[2pt]
+\wire{INFO} &
+Quạt, phiên hợp lệ. &
+\wire{200 INFO <device\_id> FAN <name>}\newline \wire{CAP POWER <max\_w>}\newline \wire{CAP SPEED 1 <w1> 2 <w2> 3 <w3>}\newline \wire{STATE <ON/OFF> <speed> NA NA <power\_w>} &
+— \\
+\addlinespace[2pt]
+\wire{INFO} &
+Điều hòa, phiên hợp lệ. &
+\wire{200 INFO <device\_id> AIR\_CONDITIONER <name>}\newline \wire{CAP POWER <max\_w>}\newline \wire{CAP MODE COOL <w\_cool> HEAT <w\_heat> DRY <w\_dry>}\newline \wire{CAP TEMP 18 30}\newline \wire{STATE <ON/OFF> NA <mode> <temp> <power\_w>} &
+— \\
+\addlinespace[2pt]
+\wire{INFO} &
+Socket mới, chưa xác thực. &
+— &
+\wire{401 UNAUTHORIZED} \\
+\addlinespace[2pt]
+\wire{INFO EXTRA} &
+Request thừa một trường. &
+— &
+\wire{400 INVALID\_SYNTAX} \\
 \midrule
-\endfirsthead
-\toprule
-\textbf{Response lỗi (\wire{\textbackslash{}r\textbackslash{}n} ở cuối)} & \textbf{Khi nào trả} & \textbf{Client xử lý} \\
+\wire{CHANGE\_PASSWORD <old\_password> <new\_password>} &
+Mật khẩu cũ đúng. Mật khẩu mới hợp lệ và khác mật khẩu cũ. &
+\wire{200 PASSWORD\_CHANGED} &
+— \\
+\addlinespace[2pt]
+\wire{CHANGE\_PASSWORD <old\_password> <new\_password>} &
+Mật khẩu cũ sai, đúng định dạng. Giữ phiên. &
+— &
+\wire{403 WRONG\_PASSWORD} \\
+\addlinespace[2pt]
+\wire{CHANGE\_PASSWORD <old\_password> <new\_password>} &
+Sai định dạng, hoặc mật khẩu mới trùng mật khẩu cũ đã xác minh. &
+— &
+\wire{422 INVALID\_VALUE} \\
+\addlinespace[2pt]
+\wire{INFO} &
+Socket đã xác thực trước khi đổi mật khẩu. &
+— &
+\wire{401 UNAUTHORIZED} \\
+
+\end{protocoltable}
+
+Mỗi dòng trong khung \wire{INFO} ngăn bằng LF. Công suất tính bằng W; \wire{power\_w} bằng 0 khi thiết bị tắt. Tên thiết bị dùng mã hóa phần trăm, ví dụ khoảng trắng là \wire{\%20}.
+
+\clearpage
+\section{Điều khiển thiết bị}
+
+Các ca dưới đây dùng phiên đã xác thực, trừ khi cột điều kiện ghi khác.
+
+\begin{protocoltable}
+
+\wire{POWER ON} &
+Mọi thiết bị. Thử khi đang tắt, rồi gửi lại khi đã bật. &
+\wire{200 POWER ON} ở cả hai lần. &
+— \\
+\addlinespace[2pt]
+\wire{POWER OFF} &
+Mọi thiết bị. Thử khi đang bật, rồi gửi lại khi đã tắt. &
+\wire{200 POWER OFF} ở cả hai lần. &
+— \\
+\addlinespace[2pt]
+\wire{POWER ONN} &
+Mọi thiết bị, giá trị nguồn sai. &
+— &
+\wire{422 INVALID\_VALUE} \\
+\addlinespace[2pt]
+\wire{POWER} &
+Mọi thiết bị, thiếu tham số. &
+— &
+\wire{400 INVALID\_SYNTAX} \\
+\addlinespace[2pt]
+\wire{POWER ON} &
+Mọi thiết bị, chưa xác thực hoặc token mất hiệu lực. &
+— &
+\wire{401 UNAUTHORIZED} \\
 \midrule
-\endhead
-\bottomrule
-\endfoot
-\wire{400 UNKNOWN\_COMMAND} &
-Từ đầu tiên không phải lệnh thiết bị đó hỗ trợ, ví dụ \wire{SPEED 2} gửi cho đèn. &
-Báo lệnh không được thiết bị nhận diện. Dùng \wire{CAP} để hiển thị các chức năng phù hợp. \\
-\addlinespace[4pt]
-\wire{400 INVALID\_SYNTAX} &
-Lệnh được nhận diện nhưng thiếu hoặc thừa tham số, ví dụ \wire{POWER} hoặc \wire{POWER ON EXTRA}. &
-Báo lỗi cú pháp request và dừng thao tác. \\
-\addlinespace[4pt]
-\wire{422 INVALID\_VALUE} &
-Tham số đủ nhưng giá trị không hợp lệ, ví dụ \wire{POWER ONN}, \wire{SPEED abc}, \wire{SPEED 5} hoặc \wire{STATS SADFSDF 2026}. Với ví dụ cuối, \wire{STATS} là lệnh hợp lệ nhưng kỳ thống kê phải là \wire{DAY}, \wire{MONTH} hoặc \wire{YEAR}. Ngày không tồn tại và UUID sai định dạng cũng thuộc nhóm này. &
-Cho người dùng sửa giá trị; giữ phiên. \\
-\addlinespace[4pt]
-\wire{401 UNAUTHORIZED} &
-Chưa xác thực, mật khẩu đăng nhập sai, token sai, hết hạn hoặc đã thu hồi. Khi token tương ứng hết hạn, thiết bị xóa bản ghi token và trả \wire{401}. &
-Xóa token đã lưu cho thiết bị, yêu cầu mật khẩu và gửi \wire{CONNECT\_PASS}. Nếu đăng nhập sai, cho nhập lại hoặc hủy. \\
-\addlinespace[4pt]
-\wire{403 WRONG\_PASSWORD} &
-Mật khẩu cũ trong \wire{CHANGE\_PASSWORD} sai trong khi phiên vẫn hợp lệ. &
-Giữ phiên, báo sai mật khẩu cũ và cho nhập lại hoặc hủy. \\
-\addlinespace[4pt]
-\wire{404 TIMER\_NOT\_FOUND} &
-ID hợp lệ nhưng lịch không còn chờ hoặc không tồn tại. &
-Báo lịch không còn khả dụng và gọi \wire{TIMERS} để tải lại danh sách. \\
-\addlinespace[4pt]
-\wire{409 DEVICE\_OFF} &
-Thiết bị đang tắt khi nhận lệnh \wire{SPEED}, \wire{MODE} hoặc \wire{TEMPERATURE}. Thiết bị không thay đổi thông số. &
-Báo thiết bị đang tắt và yêu cầu người dùng bật trước. Giữ phiên và để người dùng quyết định có gửi lại lệnh sau khi bật. \\
-\addlinespace[4pt]
-\wire{409 TIMER\_LIMIT} &
-Đã có 32 lịch chờ khi tạo lịch mới. &
-Báo giới hạn và cho người dùng xem danh sách lịch. \\
-\addlinespace[4pt]
-\wire{500 STORAGE\_FAILED} &
-Không đọc hoặc ghi được dữ liệu cần thiết, ví dụ database mất kết nối hoặc lưu thay đổi thất bại. &
-Báo lỗi và cho phép thử lại. Giữ phiên nếu còn hợp lệ. Nếu kết quả commit không xác định do mất kết nối database, kiểm tra trạng thái trước khi thử lại lệnh ghi. \\
-\end{longtable}}
+\wire{SPEED <speed>} &
+Quạt đang bật. Thử từng giá trị 1, 2, 3 và lặp lại một giá trị. &
+\wire{200 SPEED <speed>} &
+— \\
+\addlinespace[2pt]
+\wire{SPEED 2} &
+Quạt đang tắt. &
+— &
+\wire{409 DEVICE\_OFF} \\
+\addlinespace[2pt]
+\wire{SPEED 4} &
+Quạt; thử thêm \wire{SPEED 0} hoặc \wire{SPEED abc}. &
+— &
+\wire{422 INVALID\_VALUE} \\
+\addlinespace[2pt]
+\wire{SPEED 2} &
+Gửi cho đèn hoặc điều hòa. &
+— &
+\wire{400 UNKNOWN\_COMMAND} \\
+\midrule
+\wire{MODE <mode>} &
+Điều hòa đang bật. Thử \wire{COOL}, \wire{HEAT}, \wire{DRY} và lặp lại một chế độ. &
+\wire{200 MODE <mode>} &
+— \\
+\addlinespace[2pt]
+\wire{MODE COOL} &
+Điều hòa đang tắt. &
+— &
+\wire{409 DEVICE\_OFF} \\
+\addlinespace[2pt]
+\wire{MODE AUTO} &
+Điều hòa, chế độ sai. &
+— &
+\wire{422 INVALID\_VALUE} \\
+\addlinespace[2pt]
+\wire{MODE COOL} &
+Gửi cho đèn hoặc quạt. &
+— &
+\wire{400 UNKNOWN\_COMMAND} \\
+\midrule
+\wire{TEMPERATURE <temperature>} &
+Điều hòa đang bật. Thử hai biên 18, 30 và lặp lại một giá trị. &
+\wire{200 TEMP <temperature>} &
+— \\
+\addlinespace[2pt]
+\wire{TEMPERATURE 24} &
+Điều hòa đang tắt. &
+— &
+\wire{409 DEVICE\_OFF} \\
+\addlinespace[2pt]
+\wire{TEMPERATURE 31} &
+Điều hòa; thử thêm 17 hoặc 24.5. &
+— &
+\wire{422 INVALID\_VALUE} \\
+\addlinespace[2pt]
+\wire{TEMPERATURE 24} &
+Gửi cho đèn hoặc quạt. &
+— &
+\wire{400 UNKNOWN\_COMMAND} \\
+
+\end{protocoltable}
+
+Sau ca thành công, có thể gọi \wire{INFO} để đối chiếu \wire{STATE}. Gửi lại giá trị đang áp dụng vẫn thành công khi điều kiện thiết bị cho phép.
+
+\clearpage
+\section{Thống kê và danh sách lịch}
+
+Mọi thiết bị hỗ trợ các request dưới đây khi phiên hợp lệ, kể cả lúc tắt. Thống kê dùng UTC+07, trả mili giây hoạt động và điện năng ước lượng theo Wh với ba chữ số thập phân.
+
+\begin{protocoltable}
+
+\wire{STATS DAY <YYYY-MM-DD>} &
+Ngày hợp lệ, kỳ đã bắt đầu. &
+\wire{200 STATS <on\_time\_ms> <energy\_wh>} &
+— \\
+\addlinespace[2pt]
+\wire{STATS MONTH <YYYY-MM>} &
+Tháng có hai chữ số từ 01 đến 12, kỳ đã bắt đầu. &
+\wire{200 STATS <on\_time\_ms> <energy\_wh>} &
+— \\
+\addlinespace[2pt]
+\wire{STATS YEAR <YYYY>} &
+Năm 1970--9999, kỳ đã bắt đầu. &
+\wire{200 STATS <on\_time\_ms> <energy\_wh>} &
+— \\
+\addlinespace[2pt]
+\wire{STATS <kỳ> <mốc>} &
+Kỳ được chọn hợp lệ và không có hoạt động. &
+\wire{200 STATS 0 0.000} &
+— \\
+\addlinespace[2pt]
+\wire{STATS DAY 2025-02-29} &
+Ngày không tồn tại. &
+— &
+\wire{422 INVALID\_VALUE} \\
+\addlinespace[2pt]
+\wire{STATS MONTH 2026-13} &
+Tháng ngoài phạm vi hoặc sai định dạng. &
+— &
+\wire{422 INVALID\_VALUE} \\
+\addlinespace[2pt]
+\wire{STATS YEAR 1969} &
+Năm ngoài phạm vi. &
+— &
+\wire{422 INVALID\_VALUE} \\
+\addlinespace[2pt]
+\wire{STATS YEAR <YYYY>} &
+Kỳ chưa bắt đầu, ví dụ năm tiếp theo. &
+— &
+\wire{422 INVALID\_VALUE} \\
+\addlinespace[2pt]
+\wire{STATS SADFSDF 2026} &
+Tên kỳ khác \wire{DAY}, \wire{MONTH}, \wire{YEAR}. &
+— &
+\wire{422 INVALID\_VALUE} \\
+\addlinespace[2pt]
+\wire{STATS DAY} &
+Thiếu ngày. &
+— &
+\wire{400 INVALID\_SYNTAX} \\
+\midrule
+\wire{TIMERS} &
+Có N lịch chờ. &
+\wire{200 COUNT <N>} rồi N dòng \wire{TIMER} có trạng thái \wire{PENDING} theo mục 5. &
+— \\
+\addlinespace[2pt]
+\wire{TIMERS} &
+Danh sách chờ rỗng. &
+\wire{200 COUNT 0} &
+— \\
+\addlinespace[2pt]
+\wire{TIMERS EXTRA} &
+Request thừa tham số. &
+— &
+\wire{400 INVALID\_SYNTAX} \\
+
+\end{protocoltable}
+
+\clearpage
+\section{Tạo và hủy lịch}
+
+Mọi thiết bị, phiên hợp lệ. Dòng lịch có dạng \wire{TIMER <timer\_id> <ON/OFF> <execute\_at\_ms> <status> <creator\_app\_id>}. Khi thêm hoặc hủy thành công, \wire{200} và bản ghi \wire{TIMER} nằm cùng dòng. ID lịch là UUID v4, các mốc thời gian dùng Unix mili giây.
+
+\begin{protocoltable}
+
+\wire{TIMER\_ADD OFF 60} &
+Dưới 32 lịch chờ. Thử thêm \wire{TIMER\_ADD ON 1}; số giây hợp lệ từ 1 đến 4294967295. &
+\wire{200 TIMER} với trạng thái \wire{PENDING}. &
+— \\
+\addlinespace[2pt]
+\wire{TIMER\_ADD OFF 0} &
+Thời gian chờ quá nhỏ; thử thêm 4294967296 giây. &
+— &
+\wire{422 INVALID\_VALUE} \\
+\addlinespace[2pt]
+\wire{TIMER\_ADD START 60} &
+Hành động khác \wire{ON} hoặc \wire{OFF}. &
+— &
+\wire{422 INVALID\_VALUE} \\
+\addlinespace[2pt]
+\wire{TIMER\_ADD ON 60} &
+Đã có 32 lịch chờ. &
+— &
+\wire{409 TIMER\_LIMIT} \\
+\midrule
+\wire{TIMER\_CANCEL <timer\_id>} &
+ID của lịch đang chờ. Sau khi hủy, \wire{TIMERS} không còn lịch đó. &
+\wire{200 TIMER} với trạng thái \wire{CANCELLED}. &
+— \\
+\addlinespace[2pt]
+\wire{TIMER\_CANCEL abc} &
+ID không đúng định dạng UUID v4. &
+— &
+\wire{422 INVALID\_VALUE} \\
+\addlinespace[2pt]
+\wire{TIMER\_CANCEL <timer\_id>} &
+ID hợp lệ nhưng chưa từng tồn tại, vừa chạy hoặc đã bị hủy. &
+— &
+\wire{404 TIMER\_NOT\_FOUND} \\
+\addlinespace[2pt]
+\wire{INFO} và \wire{TIMERS} &
+Tạo lịch tắt cho thiết bị đang bật, đóng TCP, chờ qua mốc hẹn rồi kết nối và xác thực lại. &
+\wire{INFO} có \wire{STATE OFF ...}; \wire{TIMERS} không còn lịch đó. &
+— \\
+
+\end{protocoltable}
+
+\clearpage
+\section{Các ca lỗi áp dụng chung}
+
+Dùng một lỗi mỗi lần để kiểm tra chính xác response. Thiết bị kiểm tra tên lệnh và số trường trước quyền của phiên, sau đó mới kiểm tra giá trị và trạng thái thiết bị.
+
+\begin{protocoltable}
+
+\wire{POWE ON} &
+Tên lệnh không được nhận diện. &
+— &
+\wire{400 UNKNOWN\_COMMAND} \\
+\addlinespace[2pt]
+Khung rỗng &
+Chỉ gửi dấu kết thúc \framing{}. &
+— &
+\wire{400 INVALID\_SYNTAX} \\
+\addlinespace[2pt]
+Lệnh được hỗ trợ &
+Thiếu hoặc thừa trường; áp dụng cho mọi lệnh. &
+— &
+\wire{400 INVALID\_SYNTAX} \\
+\addlinespace[2pt]
+Lệnh cần quyền &
+Cú pháp đúng nhưng phiên chưa xác thực, token hết hạn hoặc đã bị thu hồi. &
+— &
+\wire{401 UNAUTHORIZED} \\
+\addlinespace[2pt]
+\wire{STATS DAY <YYYY-MM-DD>} &
+Kỳ hợp lệ, phiên còn hạn; tạo lỗi truy vấn dữ liệu. &
+— &
+\wire{500 STORAGE\_FAILED} \\
+\addlinespace[2pt]
+Lệnh ghi hợp lệ &
+Tạo lỗi khi lưu thay đổi, ví dụ khi cấp token, điều khiển, hẹn giờ hoặc đổi mật khẩu. &
+— &
+\wire{500 STORAGE\_FAILED} \\
+
+\end{protocoltable}
 
 \end{document}
