@@ -25,6 +25,25 @@
 \newcommand{\wire}[1]{\texttt{#1}}
 \newlength{\tablecontentwidth}
 \newcommand{\framing}{\wire{\textbackslash{}r\textbackslash{}n}}
+\newcommand{\wirelf}{\wire{\textbackslash{}n}\newline}
+\newcommand{\lampinfo}[1]{%
+  \wire{#1INFO <device\_id> LAMP <name>}\wirelf
+  \wire{CAP POWER <max\_w>}\wirelf
+  \wire{STATE <ON/OFF> NA NA NA <power\_w>}}
+\newcommand{\faninfo}[1]{%
+  \wire{#1INFO <device\_id> FAN <name>}\wirelf
+  \wire{CAP POWER <max\_w>}\wirelf
+  \wire{CAP SPEED 1 <w1> 2 <w2> 3 <w3>}\wirelf
+  \wire{STATE <ON/OFF> <speed> NA NA <power\_w>}}
+\newcommand{\acinfo}[1]{%
+  \wire{#1INFO <device\_id> AIR\_CONDITIONER <name>}\wirelf
+  \wire{CAP POWER <max\_w>}\wirelf
+  \wire{CAP MODE COOL <w\_cool> HEAT <w\_heat> DRY <w\_dry>}\wirelf
+  \wire{CAP TEMP 18 30}\wirelf
+  \wire{STATE <ON/OFF> NA <mode> <temp> <power\_w>}}
+\newcommand{\newtoken}{\wire{200 TOKEN <token> <expires\_at\_ms>}\wirelf}
+\newcommand{\timerrecord}[3]{%
+  \wire{#1TIMER <timer\_id> #2 <execute\_at\_ms> #3 <creator\_app\_id>}}
 \newcommand{\protocolheader}{%
   \textbf{Request} & \textbf{Điều kiện} &
   \textbf{Response thành công} & \textbf{Response khi sai hoặc thất bại} \\[1pt]}
@@ -102,9 +121,10 @@
 % Các ca kiểm thử được nhóm theo chức năng từ bảng giao thức Markdown.
 \section{Quét thiết bị và xác thực}
 
-Client mở TCP trực tiếp tới thiết bị. Các request và response trong bảng kết thúc bằng \framing{}. Response nhiều dòng dùng \wire{\textbackslash{}n} giữa các dòng. Thay các trường \wire{<...>} bằng dữ liệu kiểm thử.
+Mở TCP trực tiếp tới thiết bị. Mỗi request và response kết thúc bằng \framing{}.
+Trong bảng, \wire{\textbackslash{}n} đánh dấu LF và \wire{<...>} là trường cần thay.
 
-\begin{protocoltable}
+\begin{protocoltable}[L{.20\tablecontentwidth}L{.19\tablecontentwidth}L{.36\tablecontentwidth}L{.25\tablecontentwidth}]
 
 \wire{DISCOVER} &
 TCP đã mở, có thể chưa xác thực. &
@@ -117,8 +137,18 @@ TCP đã mở, request có tham số thừa. &
 \wire{400 INVALID\_SYNTAX} \\
 \midrule
 \wire{CONNECT\_PASS <app\_id> <password>} &
-UUID v4 hợp lệ, mật khẩu đúng. &
-\wire{200 TOKEN <token> <expires\_at\_ms>} rồi các dòng \wire{INFO}, \wire{CAP}, \wire{STATE} như mục 2. Dòng \wire{INFO} không lặp mã \wire{200}. &
+Đèn. UUID v4, mật khẩu đúng. &
+\newtoken{}\lampinfo{} &
+— \\
+\addlinespace[2pt]
+\wire{CONNECT\_PASS <app\_id> <password>} &
+Quạt. UUID v4, mật khẩu đúng. &
+\newtoken{}\faninfo{} &
+— \\
+\addlinespace[2pt]
+\wire{CONNECT\_PASS <app\_id> <password>} &
+Điều hòa. UUID v4, mật khẩu đúng. &
+\newtoken{}\acinfo{} &
 — \\
 \addlinespace[2pt]
 \wire{CONNECT\_PASS <app\_id> <password>} &
@@ -127,18 +157,36 @@ Mật khẩu đúng định dạng nhưng sai. &
 \wire{401 UNAUTHORIZED} \\
 \addlinespace[2pt]
 \wire{CONNECT\_PASS bad <password>} &
-App ID sai định dạng; hoặc dùng UUID hợp lệ với mật khẩu ngắn hơn 8, dài hơn 64 ký tự hay có ký tự ngoài ASCII in được. &
+UUID sai, hoặc mật khẩu sai định dạng. &
 — &
 \wire{422 INVALID\_VALUE} \\
 \addlinespace[2pt]
 \wire{CONNECT\_PASS <app\_id>} &
-Thiếu mật khẩu; cũng thử thêm một trường thừa. &
+Thiếu mật khẩu hoặc thừa trường. &
 — &
 \wire{400 INVALID\_SYNTAX} \\
-\midrule
+\end{protocoltable}
+
+\clearpage
+\subsection*{Xác thực bằng token}
+
+Mở TCP mới đến thiết bị. Khi xác thực thành công, token đã cấp giữ nguyên hạn dùng.
+
+\begin{protocoltable}[L{.20\tablecontentwidth}L{.19\tablecontentwidth}L{.36\tablecontentwidth}L{.25\tablecontentwidth}]
+
 \wire{CONNECT\_TOKEN <app\_id> <token>} &
-Mở TCP mới. Token còn hạn, đúng app và thiết bị. &
-Trả cùng nội dung với \wire{INFO}, bắt đầu bằng \wire{200 INFO}. Token không được cấp lại. &
+Đèn. Token còn hạn, đúng app và thiết bị. &
+\lampinfo{200 } &
+— \\
+\addlinespace[2pt]
+\wire{CONNECT\_TOKEN <app\_id> <token>} &
+Quạt. Token còn hạn, đúng app và thiết bị. &
+\faninfo{200 } &
+— \\
+\addlinespace[2pt]
+\wire{CONNECT\_TOKEN <app\_id> <token>} &
+Điều hòa. Token còn hạn, đúng app và thiết bị. &
+\acinfo{200 } &
 — \\
 \addlinespace[2pt]
 \wire{CONNECT\_TOKEN <app\_id> <token>} &
@@ -169,17 +217,17 @@ Các lệnh trong mục này cần xác thực trên chính socket đang dùng.
 
 \wire{INFO} &
 Đèn, phiên hợp lệ. &
-\wire{200 INFO <device\_id> LAMP <name>}\newline \wire{CAP POWER <max\_w>}\newline \wire{STATE <ON/OFF> NA NA NA <power\_w>} &
+\lampinfo{200 } &
 — \\
 \addlinespace[2pt]
 \wire{INFO} &
 Quạt, phiên hợp lệ. &
-\wire{200 INFO <device\_id> FAN <name>}\newline \wire{CAP POWER <max\_w>}\newline \wire{CAP SPEED 1 <w1> 2 <w2> 3 <w3>}\newline \wire{STATE <ON/OFF> <speed> NA NA <power\_w>} &
+\faninfo{200 } &
 — \\
 \addlinespace[2pt]
 \wire{INFO} &
 Điều hòa, phiên hợp lệ. &
-\wire{200 INFO <device\_id> AIR\_CONDITIONER <name>}\newline \wire{CAP POWER <max\_w>}\newline \wire{CAP MODE COOL <w\_cool> HEAT <w\_heat> DRY <w\_dry>}\newline \wire{CAP TEMP 18 30}\newline \wire{STATE <ON/OFF> NA <mode> <temp> <power\_w>} &
+\acinfo{200 } &
 — \\
 \addlinespace[2pt]
 \wire{INFO} &
@@ -214,7 +262,7 @@ Socket đã xác thực trước khi đổi mật khẩu. &
 
 \end{protocoltable}
 
-Mỗi dòng trong khung \wire{INFO} ngăn bằng LF. Công suất tính bằng W; \wire{power\_w} bằng 0 khi thiết bị tắt. Tên thiết bị dùng mã hóa phần trăm, ví dụ khoảng trắng là \wire{\%20}.
+Tên thiết bị dùng mã hóa phần trăm. Công suất tính bằng W, bằng \wire{0} khi thiết bị tắt.
 
 \clearpage
 \section{Điều khiển thiết bị}
@@ -371,7 +419,9 @@ Thiếu ngày. &
 \midrule
 \wire{TIMERS} &
 Có N lịch chờ. &
-\wire{200 COUNT <N>} rồi N dòng \wire{TIMER} có trạng thái \wire{PENDING} theo mục 5. &
+\wire{200 COUNT <N>}\wirelf
+\timerrecord{}{<ON/OFF>}{PENDING}\newline
+Mỗi lịch chờ có một dòng \wire{TIMER}, tổng cộng \wire{N} dòng. &
 — \\
 \addlinespace[2pt]
 \wire{TIMERS} &
@@ -389,13 +439,18 @@ Request thừa tham số. &
 \clearpage
 \section{Tạo và hủy lịch}
 
-Mọi thiết bị, phiên hợp lệ. Dòng lịch có dạng \wire{TIMER <timer\_id> <ON/OFF> <execute\_at\_ms> <status> <creator\_app\_id>}. Khi thêm hoặc hủy thành công, \wire{200} và bản ghi \wire{TIMER} nằm cùng dòng. ID lịch là UUID v4, các mốc thời gian dùng Unix mili giây.
+Mọi thiết bị, phiên hợp lệ. ID lịch là UUID v4. Các mốc thời gian dùng Unix mili giây. Thời gian chờ hợp lệ từ 1 đến 4294967295 giây.
 
 \begin{protocoltable}
 
 \wire{TIMER\_ADD OFF 60} &
-Dưới 32 lịch chờ. Thử thêm \wire{TIMER\_ADD ON 1}; số giây hợp lệ từ 1 đến 4294967295. &
-\wire{200 TIMER} với trạng thái \wire{PENDING}. &
+Dưới 32 lịch chờ. Hẹn tắt sau 60 giây. &
+\timerrecord{200 }{OFF}{PENDING} &
+— \\
+\addlinespace[2pt]
+\wire{TIMER\_ADD ON 1} &
+Dưới 32 lịch chờ. Hẹn bật sau 1 giây. &
+\timerrecord{200 }{ON}{PENDING} &
 — \\
 \addlinespace[2pt]
 \wire{TIMER\_ADD OFF 0} &
@@ -415,7 +470,7 @@ Hành động khác \wire{ON} hoặc \wire{OFF}. &
 \midrule
 \wire{TIMER\_CANCEL <timer\_id>} &
 ID của lịch đang chờ. Sau khi hủy, \wire{TIMERS} không còn lịch đó. &
-\wire{200 TIMER} với trạng thái \wire{CANCELLED}. &
+\timerrecord{200 }{<ON/OFF>}{CANCELLED} &
 — \\
 \addlinespace[2pt]
 \wire{TIMER\_CANCEL abc} &
@@ -429,8 +484,12 @@ ID hợp lệ nhưng chưa từng tồn tại, vừa chạy hoặc đã bị h�
 \wire{404 TIMER\_NOT\_FOUND} \\
 \addlinespace[2pt]
 \wire{INFO} và \wire{TIMERS} &
-Tạo lịch tắt cho thiết bị đang bật, đóng TCP, chờ qua mốc hẹn rồi kết nối và xác thực lại. &
-\wire{INFO} có \wire{STATE OFF ...}; \wire{TIMERS} không còn lịch đó. &
+Trên đèn đang bật, tạo duy nhất một lịch tắt. Đóng TCP, chờ qua mốc hẹn, rồi kết nối và xác thực lại. &
+\wire{200 INFO <device\_id> LAMP <name>}\wirelf
+\wire{CAP POWER <max\_w>}\wirelf
+\wire{STATE OFF NA NA NA 0}\newline
+\wire{200 COUNT 0}\newline
+Hai response, mỗi response kết thúc bằng \framing{}. &
 — \\
 
 \end{protocoltable}
