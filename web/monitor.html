@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HomeSim · Giám sát thiết bị</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/monitor.js" defer></script>
+</head>
+<body class="monitor">
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">▥</span>HomeSim Monitor</div>
+    <a class="top-link" href="/" target="_blank" rel="noopener">Mở ứng dụng người dùng ↗</a>
+  </header>
+  <main>
+    <div class="intro">
+      <div><h1>Giám sát thiết bị</h1><p>Thông số lấy từ trạng thái thiết bị, cập nhật mỗi giây.</p></div>
+      <span id="last-update" class="live" role="status">Đang tải dữ liệu</span>
+    </div>
+
+    <div class="monitor-summary">
+      <div><span>Server đang chạy</span><strong id="server-count">—</strong></div>
+      <div><span>Thiết bị đang bật</span><strong id="powered-count">—</strong></div>
+      <div><span>Tổng công suất đang chạy</span><strong id="total-watts">—</strong></div>
+      <div><span>Lịch chờ trên server đang chạy</span><strong id="pending-count">—</strong></div>
+    </div>
+
+    <section class="panel monitor-panel" aria-labelledby="monitor-title">
+      <div class="monitor-head">
+        <div><h2 id="monitor-title">Trạng thái thiết bị</h2><p>Thiết bị đã dừng hiển thị thông số cuối cùng được lưu.</p></div>
+        <button id="new-device" class="monitor-add" type="button" aria-expanded="false" aria-controls="device-form">+ Thêm thiết bị</button>
+      </div>
+      <form id="device-form" class="add-device" hidden>
+        <div class="fields">
+          <label for="device-kind">Loại</label>
+          <select id="device-kind"><option value="LAMP">Đèn</option><option value="FAN">Quạt</option><option value="AIR_CONDITIONER">Điều hòa</option></select>
+          <label for="device-label">Tên thiết bị</label>
+          <input id="device-label" placeholder="VD: Quạt phòng khách" maxlength="60" required>
+          <button class="monitor-add" type="submit">Tạo và khởi động</button>
+          <button id="cancel-device" class="secondary" type="button">Hủy</button>
+        </div>
+        <p>Mật khẩu khởi tạo là <span class="mono">1</span>.</p>
+        <p id="add-error" class="bad" role="status" hidden></p>
+      </form>
+      <p id="monitor-error" class="monitor-error bad" role="status" hidden></p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr>
+            <th scope="col">Thiết bị</th><th scope="col">Server</th><th scope="col">Nguồn</th>
+            <th scope="col">Công suất</th><th scope="col">Thông số</th>
+            <th scope="col">Lịch chờ</th><th scope="col">Mô phỏng sự cố</th>
+          </tr></thead>
+          <tbody id="monitor-devices"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel monitor-events" aria-labelledby="events-title">
+      <div class="console-head"><h2 id="events-title">Sự kiện server</h2></div>
+      <div id="monitor-events" class="activity" role="log"><p class="empty">Chưa có thay đổi trạng thái server.</p></div>
+    </section>
+  </main>
+</body>
+</html>

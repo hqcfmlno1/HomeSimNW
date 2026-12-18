@@ -432,7 +432,7 @@ void handle_request(Server *server, Session *session, char *request, Buffer *rep
         break;
     }
     case CONNECT_PASS:
-        if (!valid_uuid(fields[1]) || !valid_password(fields[2])) {
+        if (!valid_uuid(fields[1]) || !valid_login_password(fields[2])) {
             append(reply, INVALID_VALUE);
         } else if (!password_check(fields[2], &server->data.verifier)) {
             *session = (Session){0};
@@ -462,7 +462,7 @@ void handle_request(Server *server, Session *session, char *request, Buffer *rep
         break;
     }
     case CHANGE_PASSWORD:
-        if (!valid_password(fields[1]) || !valid_password(fields[2])) {
+        if (!valid_login_password(fields[1]) || !valid_password(fields[2])) {
             append(reply, INVALID_VALUE);
         } else if (!password_check(fields[1], &server->data.verifier)) {
             append(reply, "403 WRONG_PASSWORD");

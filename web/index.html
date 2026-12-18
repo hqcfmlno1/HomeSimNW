@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HomeSim · Ứng dụng người dùng</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">⌂</span>HomeSim</div>
+    <span class="local">Ứng dụng người dùng</span>
+  </header>
+
+  <main id="user-app">
+    <div class="intro">
+      <div><h1 id="home-title">Nhà của tôi</h1><p>Chọn thiết bị để xem và điều khiển.</p></div>
+      <div class="controls">
+        <button class="secondary" id="scan" type="button">Quét lại thiết bị</button>
+        <button class="secondary" id="exit-app" type="button">Thoát ứng dụng</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <aside class="panel sidebar" aria-labelledby="devices-title">
+        <div class="sidebar-head"><h2 id="devices-title">Thiết bị</h2><span id="online-count">—</span></div>
+        <div class="room-filter">
+          <label for="room-filter">Phòng</label>
+          <select id="room-filter"><option value="">Tất cả phòng</option></select>
+        </div>
+        <nav id="devices" aria-label="Thiết bị HomeSim"></nav>
+      </aside>
+
+      <div class="workspace">
+        <section class="panel detail" aria-labelledby="device-name">
+          <div class="detail-head">
+            <div class="identity">
+              <div id="device-icon" class="icon large" aria-hidden="true">◉</div>
+              <div><h2 id="device-name">Chọn thiết bị</h2><p id="endpoint" class="mono"></p></div>
+            </div>
+          </div>
+
+          <div class="metrics">
+            <div><span>Kết nối</span><strong id="connection-state">—</strong></div>
+            <div><span>Phiên đăng nhập</span><strong id="session-state">—</strong></div>
+            <div id="power-metric" hidden><span>Thiết bị</span><strong id="power-state" aria-live="polite">—</strong></div>
+          </div>
+
+          <div class="sections">
+            <section id="auth-section" aria-labelledby="auth-title" hidden>
+              <h3 id="auth-title">Đăng nhập thiết bị</h3>
+              <form id="login" class="fields" autocomplete="off" hidden>
+                <label class="sr-only" for="password">Mật khẩu thiết bị</label>
+                <input id="password" type="password" placeholder="Mật khẩu mặc định: 1" aria-describedby="auth-message" required>
+                <button type="submit">Đăng nhập</button>
+              </form>
+              <p id="auth-message" class="inline-result" role="status" hidden></p>
+            </section>
+
+            <div id="device-features" hidden>
+              <section aria-labelledby="controls-title">
+                <h3 id="controls-title">Điều khiển</h3>
+                <div class="controls">
+                  <button class="secondary" data-request="INFO" type="button">Xem trạng thái</button>
+                  <button class="secondary" data-request="POWER ON" type="button">Bật</button>
+                  <button class="secondary" data-request="POWER OFF" type="button">Tắt</button>
+                </div>
+                <div id="fan-controls" class="extras" hidden>
+                  <form class="fields form-action" data-command="SPEED">
+                    <label for="speed">Tốc độ quạt</label><select id="speed"><option>1</option><option>2</option><option>3</option></select>
+                    <button class="secondary">Đặt tốc độ</button>
+                  </form>
+                </div>
+                <div id="ac-controls" class="extras" hidden>
+                  <form class="fields form-action" data-command="MODE">
+                    <label for="mode">Chế độ</label><select id="mode"><option>COOL</option><option>HEAT</option><option>DRY</option></select>
+                    <button class="secondary">Đặt chế độ</button>
+                  </form>
+                  <form class="fields form-action" data-command="TEMPERATURE">
+                    <label for="temperature">Nhiệt độ (°C)</label><input id="temperature" class="number" type="number" value="24" min="18" max="30" required>
+                    <button class="secondary">Đặt nhiệt độ</button>
+                  </form>
+                </div>
+              </section>
+
+              <section aria-labelledby="timer-title">
+                <div class="row-head"><h3 id="timer-title">Hẹn giờ</h3><button class="text-button" data-request="TIMERS" type="button">Xem lịch chờ</button></div>
+                <form class="fields form-action" data-command="TIMER_ADD">
+                  <label class="sr-only" for="timer-action">Hành động</label>
+                  <select id="timer-action"><option value="OFF">Tắt</option><option value="ON">Bật</option></select>
+                  <label for="delay">Sau (giây)</label><input id="delay" class="number" type="number" value="15" min="1" max="4294967295" required>
+                  <button class="secondary">Thêm lịch</button>
+                </form>
+                <div id="timers" class="timers"></div>
+              </section>
+
+              <section aria-labelledby="stats-title">
+                <h3 id="stats-title">Thống kê</h3>
+                <form class="fields form-action" data-command="STATS">
+                  <label class="sr-only" for="period">Kỳ thống kê</label>
+                  <select id="period"><option value="DAY">Ngày</option><option value="MONTH">Tháng</option><option value="YEAR">Năm</option></select>
+                  <label class="sr-only" for="date">Mốc thống kê</label>
+                  <input id="date" type="text" required placeholder="YYYY-MM-DD">
+                  <button class="secondary">Xem thống kê</button>
+                </form>
+                <p id="stats-result" class="inline-result" hidden></p>
+              </section>
+
+              <section aria-label="Mật khẩu thiết bị">
+                <details id="password-settings" class="password-settings">
+                  <summary>Đổi mật khẩu</summary>
+                  <form id="change-password" class="fields">
+                    <label for="old-password">Mật khẩu hiện tại</label>
+                    <input id="old-password" type="password" autocomplete="current-password" maxlength="64" required>
+                    <label for="new-password">Mật khẩu mới</label>
+                    <input id="new-password" type="password" autocomplete="new-password" minlength="8" maxlength="64"
+                           aria-describedby="password-rule" required>
+                    <p id="password-rule" class="inline-result">8–64 ký tự ASCII in được, không có khoảng trắng.</p>
+                    <button type="submit">Lưu mật khẩu</button>
+                  </form>
+                  <p id="password-error" class="inline-result bad" role="status" hidden></p>
+                </details>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <div class="user-side">
+          <section class="panel room-panel" aria-labelledby="room-title">
+            <h2 id="room-title">Quản lý nhà và phòng</h2>
+            <form id="rename-home" class="fields">
+              <label for="home-name">Tên nhà</label>
+              <input id="home-name" maxlength="60" required>
+              <button class="secondary" type="submit">Đổi tên nhà</button>
+            </form>
+            <form id="new-room" class="fields">
+              <label class="sr-only" for="room-name">Tên phòng mới</label>
+              <input id="room-name" placeholder="VD: Phòng khách" maxlength="60" required>
+              <button type="submit">Tạo phòng</button>
+            </form>
+            <form id="edit-room" class="fields" hidden>
+              <label for="room-to-edit">Phòng cần chỉnh sửa</label>
+              <select id="room-to-edit"></select>
+              <button class="danger" id="delete-room" type="button">Xóa phòng</button>
+              <label for="new-room-name">Tên phòng mới</label>
+              <input id="new-room-name" maxlength="60" required>
+              <button class="secondary" type="submit">Đổi tên phòng</button>
+            </form>
+            <form id="assign-room" class="fields" hidden>
+              <label for="device-room">Phòng của thiết bị đang chọn</label>
+              <select id="device-room"><option value="">Chưa gán phòng</option></select>
+              <button class="secondary" type="submit">Lưu</button>
+            </form>
+            <form id="rename-device" class="fields" hidden>
+              <label for="device-label">Tên hiển thị của thiết bị</label>
+              <input id="device-label" maxlength="60" placeholder="Để trống để dùng tên gốc">
+              <button class="secondary" type="submit">Lưu tên thiết bị</button>
+            </form>
+          </section>
+          <section class="panel" aria-labelledby="activity-title">
+            <div class="console-head"><h2 id="activity-title">Hoạt động</h2><button id="clear" class="text-button" type="button">Xóa</button></div>
+            <div id="activity" class="activity" role="log"><p class="empty">Chưa có thao tác nào.</p></div>
+            <details class="advanced">
+              <summary>Kiểm tra giao thức</summary>
+              <div id="log" class="log" role="log" tabindex="0" aria-label="Request và response TCP"><p class="empty">Chưa có request nào.</p></div>
+              <form id="raw" class="raw" hidden>
+                <label for="command">Gửi lệnh TCP</label>
+                <div class="fields"><input id="command" class="mono" placeholder="VD: POWER ON" autocomplete="off" spellcheck="false" maxlength="1024"><button type="submit">Gửi lệnh</button></div>
+              </form>
+            </details>
+          </section>
+        </div>
+      </div>
+    </div>
+    <div id="notice" class="notice" role="status" hidden></div>
+  </main>
+  <main id="exit-screen" hidden>
+    <section class="panel exit-panel" aria-labelledby="exit-title">
+      <h1 id="exit-title">Đã thoát ứng dụng</h1>
+      <p>Đã đóng các kết nối thiết bị của ứng dụng người dùng.</p>
+      <button id="reopen-app" type="button">Mở lại ứng dụng</button>
+    </section>
+  </main>
+</body>
+</html>

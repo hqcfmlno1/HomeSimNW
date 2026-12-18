@@ -7,6 +7,7 @@
 #include <stdio.h>
 
 #define DEVICE_PORT 45001
+#define DEFAULT_DEVICE_PASSWORD "1"
 #define NAME_SIZE 385
 #define TEXT_SIZE (3 * NAME_SIZE)
 #define UUID_SIZE 37
@@ -17,6 +18,7 @@ bool number(const char *text, uint64_t *value);
 bool valid_id(const char *text);
 bool valid_uuid(const char *text);
 bool valid_password(const char *text);
+bool valid_login_password(const char *text);
 bool uuid_create(char result[UUID_SIZE]);
 void encode_text(const char *text, char out[TEXT_SIZE]);
 bool decode_text(const char *text, char *out, size_t size);

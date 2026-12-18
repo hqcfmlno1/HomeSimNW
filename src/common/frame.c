@@ -12,7 +12,7 @@ void frame_reader_init(FrameReader *reader)
     reader->data = NULL;
     reader->length = 0;
     reader->capacity = 0;
-    reader->limit = SIZE_MAX - 2;
+    reader->limit = SIZE_MAX - 2;                             // độ dài không tính clrf
 }
 
 /* Giai phong bo dem nhan va dat lai trang thai ban dau cua bo doc. */
@@ -25,13 +25,16 @@ void frame_reader_destroy(FrameReader *reader)
 /* Doc mot thong diep den CRLF va giu lai byte du cho lan doc tiep theo. */
 
 /* Tra ve: 1 neu doc duoc thong diep, 0 neu dong ket noi sach (EOF),
- -1 neu loi he thong/bo nho, -2 neu loi giao thuc/du lieu khong hop le. */
+ -1 neu loi he thong/bo nho, -2 neu loi giao thuc/du lieu khong hop le.
+ logic là kiểm tra xem trong buffer hiện tại có clrf không nếu có nhưng quá limit thì lỗi, nếu có và thoả mãn thì return 1, nếu chưa có thì kiếm tra xem đã quá giới hạn chưa,
+ nếu chưa quá giới hạn thì tiếp tục nhận cho đến khi = capacity, nếu = capacity vẫn chưa thấy clrf thì tăng capacity
+ */
 int frame_read(FrameReader *reader, int fd, char **frame )   // tại sao frame phải dùng 2 con trỏ
 /*
 bản chất frame phải dùng 2 con trỏ là vì sau này ta sẽ sử dụng char * để lưu trữ các tin nhắn
 giả sử có char *msg = "abc", lúc này msg nằm ở ô nhớ x và có giá trị là địa chỉ của mảng "abc"
 nếu đơn thuần sử dụng frame_read(..., *frame) và truyền frame_read(...,msg) thì frame sẽ là 1 bản sao về giá trị của msg
-lúc này frame cũng có giá trị là a, địa chỉ là y. Nếu malloc tạo ra result rồi gán frame = result thì giá trị của frame thay đổi nhưng địa chỉ vẫn là y, khác x
+lúc này frame cũng có giá trị là địa chỉ của a, địa chỉ là y. Nếu malloc tạo ra result rồi gán frame = result thì giá trị của frame thay đổi nhưng địa chỉ vẫn là y, khác x
 nên msg không thay đổi gì
 */
 {
@@ -41,7 +44,7 @@ nên msg không thay đổi gì
         for (; i < reader->length; i++) {                                                 // tìm dấu clrf nếu có trong frame nhận được
             if (reader->data[i - 1] == '\r' && reader->data[i] == '\n') {
                 size_t length = i - 1;
-                if (length > reader->limit || memchr(reader->data, '\0', length))         // nếu độ dài vượt quá giới hạn hoặc là chứa nul thì return -2 , memchr dùng để  lấy ra vị trí đầu tiên từ con trỏ được truyền vào với, số lượng byte được quét
+                if (length > reader->limit || memchr(reader->data, '\0', length))         // khi nào thì độ dài vượt quá được giới hạn???nếu độ dài vượt quá giới hạn hoặc là chứa nul thì return -2 , memchr dùng để  lấy ra vị trí đầu tiên từ con trỏ được truyền vào với, số lượng byte được quét
                     return -2;
                 char *result = malloc(length + 1);                                        // cấp phát chuỗi kết quả và bỏ qua clrf
                 if (result == NULL)                                                       // nếu cấp phát thất bại
@@ -51,7 +54,7 @@ nên msg không thay đổi gì
                 size_t remaining = reader->length - i - 1;                                // số lượng byte thông tin còn lại trong buffer đằng sau clrf
                 memmove(reader->data, reader->data + i + 1, remaining);                   // dồn phần phía sau \n lên đầu buffer (trong lab cũ là tăng con trỏ data đến sau \n)
                 reader->length = remaining;
-                *frame = result;                                                         
+                *frame = result;
                 return 1;
             }
         }
@@ -104,5 +107,5 @@ int frame_write(int fd, const char *payload, size_t length)                     
 {
     if (send_all(fd, payload, length) < 0)
         return -1;
-    return send_all(fd, "\r\n", 2);
+    return send_all(fd, "\r\n", 2);                                                         // nếu concat và gửi trong cùng 1 frame thì lại mất thêm mấy byte bộ nhớ và phải malloc rồi memcpy, nch là giảm theo tác trung gian
 }

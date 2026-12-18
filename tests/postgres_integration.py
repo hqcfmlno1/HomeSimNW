@@ -96,18 +96,19 @@ def test_cli_connections(directory, env):
 
                 try:
                     wait_prompt(b'Lua chon: ')
-                    send('2\n5\nHomeSim123\n')
+                    assert 'ROOM ' not in (Path(directory) / 'cli.state').read_text()
+                    send('2\n2\n1\n')
                     wait_prompt(b'Lua chon: ')
                     first = sockets()
                     assert len(first) == 1
                     send('0\n')
                     wait_prompt(b'Lua chon: ')
                     assert sockets() == first, 'Quay lại menu vẫn phải giữ socket của quạt'
-                    send('2\n3\nHomeSim123\n')
+                    send('2\n1\n1\n')
                     wait_prompt(b'Lua chon: ')
                     both = sockets()
                     assert len(both) == 2 and first < both
-                    send('0\n2\n5\n')
+                    send('0\n2\n2\n')
                     wait_prompt(b'fan-02]\n')
                     wait_prompt(b'Lua chon: ')
                     assert sockets() == both, 'Chọn lại quạt phải dùng socket ban đầu'
@@ -120,7 +121,7 @@ def test_cli_connections(directory, env):
                     send('9\n')
                     wait_prompt(b'Lua chon: ')
                     assert sockets() == both - first, 'Chỉ đóng socket của thiết bị đã chọn'
-                    send('2\n5\n')
+                    send('2\n2\n')
                     assert b'Mat khau' not in wait_prompt(b'Lua chon: ')
                     assert len(sockets()) == 2
                     send('0\n0\n')
@@ -137,8 +138,9 @@ def test_cli_connections(directory, env):
 
 def run_tests():
     port = docker('port', CONTAINER, '5432').rsplit(':', 1)[1]
-    env = dict(os.environ, HOMESIM_PASSWORD='HomeSim123',
+    env = dict(os.environ,
                HOMESIM_DATABASE_URL=f'postgresql://postgres:test@127.0.0.1:{port}/homesim')
+    env.pop('HOMESIM_PASSWORD', None)
     with tempfile.TemporaryDirectory(prefix='homesim-test-') as directory:
         process, conn = start_device(directory, 'fan-01', '127.0.0.13', 45923, env)
         try:
@@ -153,7 +155,7 @@ def run_tests():
             ):
                 assert request(conn, message) == expected, message
             assert request(conn, 'POWER ON') == '401 UNAUTHORIZED'
-            reply = request(conn, f'CONNECT_PASS {APP} HomeSim123')
+            reply = request(conn, f'CONNECT_PASS {APP} 1')
             assert reply.startswith('200 TOKEN '), reply
             token = reply.split()[2]
             for message in ('POWER ONN', 'STATS SADFSDF 2026', 'STATS DAY 2026-02-30',
@@ -218,7 +220,7 @@ def run_tests():
         try:
             assert request(conn, f'CONNECT_TOKEN {APP} {token}') == '401 UNAUTHORIZED'
             assert sql(f"SELECT count(*) FROM tokens WHERE device_id='fan-01' AND app_id='{APP}'") == '0'
-            assert request(conn, f'CONNECT_PASS {APP} HomeSim123').startswith('200 TOKEN ')
+            assert request(conn, f'CONNECT_PASS {APP} 1').startswith('200 TOKEN ')
         finally:
             stop_device(process, conn)
 
@@ -226,7 +228,7 @@ def run_tests():
         old_state.write_text('dữ liệu cũ không hợp lệ\n')
         process, conn = start_device(directory, 'ac-01', '127.0.0.16', 45924, env)
         try:
-            assert request(conn, f'CONNECT_PASS {APP} HomeSim123').startswith('200 TOKEN ')
+            assert request(conn, f'CONNECT_PASS {APP} 1').startswith('200 TOKEN ')
             assert 'STATE OFF NA COOL 24 0' in request(conn, 'INFO')
             assert old_state.read_text() == 'dữ liệu cũ không hợp lệ\n'
             timer_id = request(conn, 'TIMER_ADD ON 120').split()[2]
@@ -241,8 +243,8 @@ def run_tests():
             assert sql("SELECT timer_id FROM timers WHERE device_id='ac-01'") == timer_id
             assert request(conn, 'CHANGE_PASSWORD WrongPass NewPass123') == '403 WRONG_PASSWORD'
             assert request(conn, 'INFO').startswith('200 INFO ')
-            assert request(conn, 'CHANGE_PASSWORD HomeSim123 HomeSim123') == '422 INVALID_VALUE'
-            assert request(conn, 'CHANGE_PASSWORD HomeSim123 NewPass123') == '200 PASSWORD_CHANGED'
+            assert request(conn, 'CHANGE_PASSWORD 1 1') == '422 INVALID_VALUE'
+            assert request(conn, 'CHANGE_PASSWORD 1 NewPass123') == '200 PASSWORD_CHANGED'
             assert request(conn, 'INFO') == '401 UNAUTHORIZED'
             assert request(conn, f'CONNECT_PASS {APP} NewPass123').startswith('200 TOKEN ')
         finally:

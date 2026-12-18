@@ -1,4 +1,5 @@
 #include "credentials.h"
+#include "common.h"
 
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
@@ -23,10 +24,9 @@ static void hex_encode(const unsigned char *bytes, size_t length, char *out)
 static int derive_password(const char *password, const unsigned char *salt,
                            unsigned char *hash)
 {
-    size_t length = strlen(password);
-    if (length < 8 || length > 64)
+    if (!valid_login_password(password))
         return 0;
-    return PKCS5_PBKDF2_HMAC(password, (int)length, salt, CREDENTIAL_SALT_BYTES,
+    return PKCS5_PBKDF2_HMAC(password, (int)strlen(password), salt, CREDENTIAL_SALT_BYTES,
                              PASSWORD_ITERATIONS, EVP_sha256(),
                              CREDENTIAL_HASH_BYTES, hash) == 1;
 }

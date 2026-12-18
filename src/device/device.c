@@ -80,21 +80,26 @@ static int listen_on(const char *ip, uint16_t port)
  */
 int main(int argc, char **argv)
 {
-    if (argc < 2 || argc > 4) {
-        fprintf(stderr, "Cach dung: %s <device-id> [IP [port]]\n", argv[0]);
+    if (argc < 2 || argc == 5 || argc > 6) {
+        fprintf(stderr, "Cach dung: %s <device-id> [IP [port [type name]]]\n", argv[0]);
         return EXIT_FAILURE;
     }
     Server server = { .lock = PTHREAD_MUTEX_INITIALIZER, .changed = PTHREAD_COND_INITIALIZER };
+    bool custom = argc == 6;
     const DeviceConfig *config = NULL;
-    for (size_t i = 0; i < device_count; ++i)
-        if (!strcmp(devices[i].id, argv[1]))                            // device.c include server.h và server.h include model.h nên biết được global var devices
+    for (size_t i = 0; i < device_count; ++i) {
+        const char *candidate = custom ? device_types[devices[i].type] : devices[i].id;
+        if (!strcmp(candidate, custom ? argv[4] : argv[1])) {
             config = &devices[i];
-    if (!config) {
-        fprintf(stderr, "Thiet bi khong ton tai: %s\n", argv[1]);
+            break;
+        }
+    }
+    if (!config || !valid_id(argv[1]) || (custom && (!argv[5][0] || strlen(argv[5]) >= NAME_SIZE))) {
+        fputs("ID, loai hoac ten thiet bi khong hop le.\n", stderr);
         return EXIT_FAILURE;
     }
     uint64_t port = DEVICE_PORT;
-    if (argc == 4 && (!number(argv[3], &port) || port == 0 || port > UINT16_MAX)) {
+    if (argc >= 4 && (!number(argv[3], &port) || port == 0 || port > UINT16_MAX)) {
         fputs("Cong TCP khong hop le.\n", stderr);
         return EXIT_FAILURE;
     }
@@ -102,6 +107,10 @@ int main(int argc, char **argv)
     server.config.port = (unsigned)port;
     if (argc >= 3)
         server.config.ip = argv[2];
+    if (custom) {
+        server.config.id = argv[1];
+        server.config.name = argv[5];
+    }
     int server_fd = listen_on(server.config.ip, (uint16_t)port);
     if (server_fd < 0) {
         perror("listen");
@@ -109,8 +118,8 @@ int main(int argc, char **argv)
     }
     const char *password = getenv("HOMESIM_PASSWORD");
     if (!password)
-        password = "HomeSim123";
-    if (!valid_password(password) || !load_device(&server.data, &server.config, password)) {
+        password = DEFAULT_DEVICE_PASSWORD;
+    if (!valid_login_password(password) || !load_device(&server.data, &server.config, password)) {
         fprintf(stderr, "Khong the khoi tao du lieu %s trong PostgreSQL.\n", server.config.id);
         return EXIT_FAILURE;
     }
@@ -132,7 +141,7 @@ int main(int argc, char **argv)
         fputs("Khong the khoi tao luong hen gio.\n", stderr);
         return EXIT_FAILURE;
     }
-    printf("%s listening on %s:%u\n", config->id, server.config.ip, (unsigned)port);
+    printf("%s listening on %s:%u\n", server.config.id, server.config.ip, (unsigned)port);
     fflush(stdout);
     struct pollfd events[] = {{.fd = shutdown_fd, .events = POLLIN},
                               {.fd = server_fd, .events = POLLIN}};

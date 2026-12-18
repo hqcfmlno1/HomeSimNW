@@ -71,32 +71,12 @@ bool save_app(const App *app)
     return save_file(app->path, write_app, app);
 }
 
-/* Tao app ID va bo phong, thiet bi mau cho lan chay dau tien. */
+/* Tạo app ID và tên nhà mặc định khi chạy client lần đầu. */
 static bool create_app(App *app)
 {
-    static const char *const room_names[] = {"Phong bep", "Phong khach", "Phong ngu"};
-    static const unsigned rooms[] = {1, 2, 3, 1, 2, 3, 3};
-    static const char *const ids[] = {
-        "lamp-01", "lamp-02", "lamp-03", "fan-01", "fan-02", "fan-03", "ac-01"
-    };
     if (!uuid_create(app->id))
         return false;
     strcpy(app->home, "Nha cua toi");
-    for (size_t i = 0; i < sizeof(room_names) / sizeof(room_names[0]); ++i) {
-        void *records = app->rooms;
-        Room *room = add_record(&records, &app->room_count, sizeof(*room));
-        app->rooms = records;
-        if (!room)
-            return false;
-        room->id = (unsigned)i + 1;
-        strcpy(room->name, room_names[i]);
-    }
-    for (size_t i = 0; i < sizeof(ids) / sizeof(ids[0]); ++i) {
-        Device *device = find_device(app, ids[i], true);
-        if (!device)
-            return false;
-        device->room = rooms[i];
-    }
     return save_app(app);
 }
 
@@ -149,7 +129,7 @@ static bool read_app(App *app, char **fields, int count)
     return false;
 }
 
-/* Nap du lieu client da luu hoac khoi tao du lieu mau neu tep chua ton tai. */
+/* Nạp dữ liệu client đã lưu hoặc tạo hồ sơ mới nếu tệp chưa tồn tại. */
 bool load_app(App *app)
 {
     FILE *file = fopen(app->path, "r");

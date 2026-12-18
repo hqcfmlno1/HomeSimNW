@@ -92,6 +92,12 @@ bool valid_password(const char *text)
     return true;
 }
 
+/* Chấp nhận mật khẩu khởi tạo hoặc mật khẩu do người dùng đặt. */
+bool valid_login_password(const char *text)
+{
+    return strcmp(text, DEFAULT_DEVICE_PASSWORD) == 0 || valid_password(text);
+}
+
 /* Sinh UUID v4 ngau nhien dung lam ID cho ung dung hoac lich hen. */
 bool uuid_create(char result[UUID_SIZE])
 {

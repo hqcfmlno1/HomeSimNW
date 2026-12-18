@@ -13,7 +13,7 @@
  * Doc mat khau, an ky tu tren terminal neu duoc va kiem tra do dai, ky tu hop
  * le.
  */
-static bool read_password(const char *prompt, char password[66])
+static bool read_password(const char *prompt, char password[66], bool new_password)
 {
     struct termios previous, hidden;
     bool changed = false;
@@ -29,8 +29,9 @@ static bool read_password(const char *prompt, char password[66])
     }
     if (!ok || !password[0])
         ok = false;
-    else if (!valid_password(password)) {
-        puts("Mat khau can 8-64 ky tu ASCII, khong co khoang trang.");
+    else if (!(new_password ? valid_password(password) : valid_login_password(password))) {
+        puts(new_password ? "Mat khau moi can 8-64 ky tu ASCII, khong co khoang trang."
+                          : "Mat khau khoi tao la 1. Mat khau da doi can 8-64 ky tu ASCII.");
         ok = false;
     }
     if (!ok)
@@ -115,7 +116,7 @@ static bool authenticate(App *app, Device *device, Link *link)
     }
     for (;;) {
         char password[66] = {0};
-        if (!read_password("Mat khau (de trong de huy): ", password))
+        if (!read_password("Mat khau (de trong de huy): ", password, false))
             return false;
         snprintf(request, sizeof(request), "CONNECT_PASS %s %s", app->id, password);
         OPENSSL_cleanse(password, sizeof(password));
@@ -230,9 +231,9 @@ static void show_reply(char *reply)
 static void update_password(App *app, Device *device)
 {
     char old_password[66] = {0}, new_password[66] = {0}, request[160];
-    if (!read_password("Mat khau cu (de trong de huy): ", old_password))
+    if (!read_password("Mat khau cu (de trong de huy): ", old_password, false))
         return;
-    if (!read_password("Mat khau moi (de trong de huy): ", new_password)) {
+    if (!read_password("Mat khau moi (de trong de huy): ", new_password, true)) {
         OPENSSL_cleanse(old_password, sizeof(old_password));
         return;
     }

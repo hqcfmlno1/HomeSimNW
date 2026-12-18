@@ -23,7 +23,7 @@ static int connect_timeout(const char *ip, uint16_t port, int timeout_ms)
 
     int flags = fcntl(fd, F_GETFL);
     struct sockaddr_in address = { .sin_family = AF_INET, .sin_port = htons(port) };
-    if (flags < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0 ||
+    if (flags < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0 ||                                               // tại sao lại cần đoạn này
         inet_pton(AF_INET, ip, &address.sin_addr) != 1)
         goto fail;
     if (connect(fd, (struct sockaddr *)&address, sizeof(address)) < 0) {

@@ -50,3 +50,17 @@ clean:
 	rm -f build/device build/client
 
 .PHONY: all device client run clean db-up db-down test
+
+WEB_PORT ?= 8080
+WEB_DEVICE_PORT ?= 45002
+WEB_DB_PORT ?= 55433
+WEB_DB_ENV = HOMESIM_DB_CONTAINER=homesim-web-postgres HOMESIM_DB_VOLUME=homesim_web_pgdata HOMESIM_DB_PORT=$(WEB_DB_PORT)
+
+web: device
+	$(WEB_DB_ENV) ./db.sh start
+	$(WEB_DB_ENV) python3 web/server.py --port $(WEB_PORT) --device-port $(WEB_DEVICE_PORT) --db-port $(WEB_DB_PORT)
+
+web-db-down:
+	$(WEB_DB_ENV) ./db.sh stop
+
+.PHONY: web web-db-down
