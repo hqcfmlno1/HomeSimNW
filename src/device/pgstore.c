@@ -258,15 +258,6 @@ bool load_device(DeviceData *data, const DeviceConfig *config, const char *initi
     }
     if (!load_records(data,config->type))
         return false;
-    /* Đổi mật khẩu mẫu của dữ liệu cũ, giữ các mật khẩu đã đặt riêng. */
-    if (!strcmp(initial_password, DEFAULT_DEVICE_PASSWORD) &&
-        password_check("HomeSim123", &data->verifier)) {
-        if (!password_create(initial_password, &data->verifier))
-            return false;
-        free(data->tokens);
-        data->tokens = NULL;
-        data->token_count = 0;
-    }
     int64_t now = now_ms();
     for (size_t i = 0; i < data->timer_count;) {
         Timer *timer = &data->timers[i];

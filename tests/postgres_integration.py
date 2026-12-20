@@ -244,9 +244,19 @@ def run_tests():
             assert request(conn, 'CHANGE_PASSWORD WrongPass NewPass123') == '403 WRONG_PASSWORD'
             assert request(conn, 'INFO').startswith('200 INFO ')
             assert request(conn, 'CHANGE_PASSWORD 1 1') == '422 INVALID_VALUE'
-            assert request(conn, 'CHANGE_PASSWORD 1 NewPass123') == '200 PASSWORD_CHANGED'
+            assert request(conn, 'CHANGE_PASSWORD 1 HomeSim123') == '200 PASSWORD_CHANGED'
             assert request(conn, 'INFO') == '401 UNAUTHORIZED'
-            assert request(conn, f'CONNECT_PASS {APP} NewPass123').startswith('200 TOKEN ')
+            reply = request(conn, f'CONNECT_PASS {APP} HomeSim123')
+            assert reply.startswith('200 TOKEN '), reply
+            token = reply.split()[2]
+        finally:
+            stop_device(process, conn)
+
+        process, conn = start_device(directory, 'ac-01', '127.0.0.16', 45924, env)
+        try:
+            assert request(conn, f'CONNECT_TOKEN {APP} {token}').startswith('200 INFO ')
+            assert request(conn, f'CONNECT_PASS {APP} 1') == '401 UNAUTHORIZED'
+            assert request(conn, f'CONNECT_PASS {APP} HomeSim123').startswith('200 TOKEN ')
         finally:
             stop_device(process, conn)
 
