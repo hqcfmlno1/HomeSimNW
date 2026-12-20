@@ -112,13 +112,13 @@ def test_cli_connections(directory, env):
                     wait_prompt(b'fan-02]\n')
                     wait_prompt(b'Lua chon: ')
                     assert sockets() == both, 'Chọn lại quạt phải dùng socket ban đầu'
-                    send('6\n2\n120\n')
+                    send('5\n2\n120\n')
                     assert b'1. Tat luc ' in wait_prompt(b'Lua chon: ')
-                    send('8\n')
+                    send('7\n')
                     wait_prompt(b'So lich can huy ')
                     send('1\n')
                     assert b'Khong co lich dang cho.' in wait_prompt(b'Lua chon: ')
-                    send('9\n')
+                    send('8\n')
                     wait_prompt(b'Lua chon: ')
                     assert sockets() == both - first, 'Chỉ đóng socket của thiết bị đã chọn'
                     send('2\n2\n')

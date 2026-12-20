@@ -295,15 +295,15 @@ static bool make_request(uint64_t action, const Link *link, char request[120])
     case 1: strcpy(request, "INFO"); return true;
     case 2: strcpy(request, "POWER ON"); return true;
     case 3: strcpy(request, "POWER OFF"); return true;
-    case 5: return stats_request(request);
-    case 6: return timer_request(request);
-    case 11:
+    case 4: return stats_request(request);
+    case 5: return timer_request(request);
+    case 10:
         if (link->can_speed && choose("Toc do (1-3): ", &setting) && setting >= 1 && setting <= 3) {
             snprintf(request, 120, "SPEED %" PRIu64, setting);
             return true;
         }
         break;
-    case 12:
+    case 11:
         if (link->can_mode && choose("Che do (1: COOL, 2: HEAT, 3: DRY): ", &setting) &&
             setting >= 1 && setting <= 3) {
             const char *const modes[] = {"COOL", "HEAT", "DRY"};
@@ -311,7 +311,7 @@ static bool make_request(uint64_t action, const Link *link, char request[120])
             return true;
         }
         break;
-    case 13:
+    case 12:
         if (link->can_temperature && choose("Nhiet do (18-30 C): ", &setting) && setting >= 18 && setting <= 30) {
             snprintf(request, 120, "TEMPERATURE %" PRIu64, setting);
             return true;
@@ -372,14 +372,14 @@ void device_menu(App *app, Device *device)
     Link *link = &device->link;
     while (ready_device(app, device)) {
         printf("\n%s [%s]\n", device->label[0] ? device->label : device->name, device->id);
-        puts("1. Thong tin va trang thai\n2. Bat\n3. Tat\n5. Thong ke\n"
-             "6. Hen gio\n7. Lich dang cho\n8. Huy lich\n9. Ngat ket noi\n10. Doi mat khau");
+        puts("1. Thong tin va trang thai\n2. Bat\n3. Tat\n4. Thong ke\n"
+             "5. Hen gio\n6. Lich dang cho\n7. Huy lich\n8. Ngat ket noi\n9. Doi mat khau");
         if (link->can_speed)
-            puts("11. Chinh toc do");
+            puts("10. Chinh toc do");
         if (link->can_mode)
-            puts("12. Chon che do");
+            puts("11. Chon che do");
         if (link->can_temperature)
-            puts("13. Dat nhiet do");
+            puts("12. Dat nhiet do");
         puts("0. Quay lai");
         uint64_t action;
         if (!choose("Lua chon: ", &action)) {
@@ -389,20 +389,20 @@ void device_menu(App *app, Device *device)
         }
         if (action == 0)
             break;
-        if (action == 9) {
+        if (action == 8) {
             close_device(link);
             break;
         }
-        if (action == 10) {
+        if (action == 9) {
             update_password(app, device);
             continue;
         }
         char request[120], *reply;
         char ids[32][UUID_SIZE];
-        if (action == 7 || action == 8) {
+        if (action == 6 || action == 7) {
             size_t count = refresh_timers(app, device, ids);
             uint64_t selected;
-            if (action == 7 || count == 0 ||
+            if (action == 6 || count == 0 ||
                 !choose("So lich can huy (0: quay lai): ", &selected) || selected == 0)
                 continue;
             if (selected > count) {
@@ -422,12 +422,12 @@ void device_menu(App *app, Device *device)
         free(reply);
 
         if (status < 0 || status == 500) {
-            if (action == 6 || action == 8)
+            if (action == 5 || action == 7)
                 puts("Hay kiem tra danh sach lich truoc khi thu lai thao tac.");
-            else if (action == 2 || action == 3 || (action >= 11 && action <= 13))
+            else if (action == 2 || action == 3 || (action >= 10 && action <= 12))
                 puts("Hay xem lai trang thai thiet bi truoc khi thu lai thao tac.");
         }
-        if ((action == 6 || action == 8) &&
+        if ((action == 5 || action == 7) &&
             (status == 200 || status == 404 || status == 409 || status == 500 || status < 0)) {
             if (!ready_device(app, device))
                 break;
